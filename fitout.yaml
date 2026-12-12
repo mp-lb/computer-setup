@@ -628,16 +628,23 @@ layers:
     check: s=$(fm auth status 2>&1) && ! printf '%s' "$s" | grep -q 'Not authenticated'
     needs: [forum-cli]
 
-  # Forum skill sets. MAP Lab and Stackforge go on every computer; the
+  # Forum skill sets. MAP Lab, FSS Stack and ArcNet go on every computer; the
   # personal sets are separable work, so they're only ticked if chosen.
   forum-skills:
     kind: forum-skills
     store: mp-lb/skills
     needs: [forum-login]
 
-  stackforge-skills:
+  fssstack-skills:
     kind: forum-skills
-    store: mp-lb/stackforge
+    store: mp-lb/fssstack
+    folder: /skills
+    needs: [forum-login]
+
+  arcnet-skills:
+    kind: forum-skills
+    store: mp-lb/arcnet
+    folder: /skills
     needs: [forum-login]
 
   bond-skills:
