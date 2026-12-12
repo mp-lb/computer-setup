@@ -360,6 +360,26 @@ layers:
       picture-uri 'file://${HOME}/.local/share/backgrounds/tubes/tubes-l.jxl'
       picture-uri-dark 'file://${HOME}/.local/share/backgrounds/tubes/tubes-d.jxl'
 
+  # The account picture on the login and lock screens, set through
+  # AccountsService, which keeps its own copy (the check compares that copy
+  # with ours). Down clears it back to GNOME's initials.
+  profile-picture-file:
+    kind: file
+    src: artifacts/profile-picture/dp.jpg
+    dest: ~/.face
+
+  profile-picture:
+    name: Profile picture
+    kind: sh
+    needs: [profile-picture-file]
+    up: |
+      busctl call org.freedesktop.Accounts "/org/freedesktop/Accounts/User$(id -u)" \
+        org.freedesktop.Accounts.User SetIconFile s "$HOME/.face"
+    check: cmp -s "/var/lib/AccountsService/icons/$USER" ~/.face
+    down: |
+      busctl call org.freedesktop.Accounts "/org/freedesktop/Accounts/User$(id -u)" \
+        org.freedesktop.Accounts.User SetIconFile s ""
+
   fedora-logo-off:
     name: No Fedora logo on the wallpaper
     kind: gsettings
