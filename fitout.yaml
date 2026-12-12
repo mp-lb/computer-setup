@@ -422,11 +422,11 @@ layers:
     kind: package
     names: gcc-c++ clang cmake openssl-devel
 
-  # Headers for building native desktop apps such as simplvoice: GTK 4 and
-  # libadwaita for the UI, ALSA for audio, Vulkan and glslc for GPU inference.
+  # Headers for building native desktop apps such as simplvoice: ALSA for
+  # audio, Vulkan and glslc for GPU inference.
   desktop-dev-libs:
     kind: package
-    names: gtk4-devel libadwaita-devel alsa-lib-devel vulkan-headers vulkan-loader-devel glslc
+    names: alsa-lib-devel vulkan-headers vulkan-loader-devel glslc
     needs: [build-tools]
 
   # Headers for Tauri apps such as simplvoice: WebKitGTK draws the web UI on
