@@ -487,6 +487,22 @@ layers:
     src: artifacts/bash/path.sh
     dest: ~/.bashrc.d/computer-setup-path.sh
     needs: [mise, npm-prefix]
+  # Our own scripts, such as inspect-repo. ~/Work/_bin links to
+  # artifacts/work-bin in this checkout, so a pull updates them; the shells'
+  # path files (artifacts/zsh/zshenv, artifacts/bash/path.sh) put it on PATH
+  # too.
+  work-bin:
+    name: Our scripts (~/Work/_bin)
+    kind: sh
+    up: ln -sfn ~/Work/computer-setup/artifacts/work-bin ~/Work/_bin
+    check: test "$(readlink ~/Work/_bin)" = "$HOME/Work/computer-setup/artifacts/work-bin"
+    down: '[ -L ~/Work/_bin ] && rm ~/Work/_bin || true'
+  work-bin-path:
+    name: ~/Work/_bin on PATH for graphical logins
+    kind: file
+    src: artifacts/environment.d/work-bin.conf
+    dest: ~/.config/environment.d/work-bin.conf
+    needs: [work-bin]
   forum-cli: { kind: npm, package: "@mp-lb/forum-cli" }
   zapper: { kind: npm, package: "@mp-lb/zapper" }
   arcnet: { kind: npm, package: "@mp-lb/arcnet" }

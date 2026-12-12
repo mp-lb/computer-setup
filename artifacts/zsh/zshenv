@@ -4,6 +4,8 @@ path=("$HOME/.local/bin" $path)
 # Global npm CLIs (npm-prefix). Graphical sessions also get this from
 # environment.d; text logins and scripts don't.
 [[ -d "$HOME/.local/share/npm-global/bin" ]] && path=("$HOME/.local/share/npm-global/bin" $path)
+# Our scripts (the work-bin layer).
+[[ -d "$HOME/Work/_bin" ]] && path=("$HOME/Work/_bin" $path)
 if (( $+commands[mise] )); then
   eval "$(mise activate zsh --shims)"
 fi

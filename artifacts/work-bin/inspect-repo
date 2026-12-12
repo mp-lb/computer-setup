@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Print everything we know about a repo as YAML: its details (mp-lb.yaml, or
+# .simplkode/config.yaml for an external repo), this machine's Simplkode entry,
+# its product manifest and its Forum folder (guide, issues).
+#   inspect-repo <slug>
+set -euo pipefail
+
+store=mp-lb/mp-lb
+slug=${1:-}
+if [[ -z $slug || $slug == -h || $slug == --help ]]; then
+  echo "Usage: inspect-repo <slug>" >&2
+  exit 2
+fi
+
+# This machine's Simplkode entry (empty if Simplkode isn't reachable).
+sk_entry=$(sk repos export 2>/dev/null | jq -c --arg s "$slug" '.repos[] | select(.slug == $s)' || true)
+dir=$(jq -r '.localPath // empty' <<<"${sk_entry:-{\}}")
+dir=${dir/#\~/$HOME}
+dir=${dir:-$HOME/Work/$slug}
+
+repo=null
+for f in mp-lb.yaml .simplkode/config.yaml; do
+  if [[ -f $dir/$f ]]; then
+    repo=$(yq -o json "$dir/$f")
+    break
+  fi
+done
+if [[ $repo == null && -z $sk_entry ]]; then
+  echo "inspect-repo: no repo '$slug' in Simplkode or at $dir" >&2
+  exit 1
+fi
+
+product=null
+product_slug=$(jq -r '.product // empty' <<<"$repo")
+if [[ -n $product_slug ]]; then
+  product=$(fm read "products/$product_slug.yaml" --store "$store" 2>/dev/null | yq -o json || echo null)
+fi
+
+# Forum folder: guide and issues (names only).
+list() {
+  { fm ls "$1" --store "$store" 2>/dev/null || true; } |
+    jq -Rsc 'split("\n") | map(select(. != "" and . != "(empty)" and (endswith("/") | not)))'
+}
+folder=$(fm ls "repos/$slug" --store "$store" 2>/dev/null | grep -vx "(empty)" || true)
+forum=$(jq -n \
+  --arg path "$store::repos/$slug/" \
+  --argjson exists "$([[ -n $folder ]] && echo true || echo false)" \
+  --argjson guide "$(grep -qx 'guide.md' <<<"$folder" && echo true || echo false)" \
+  --argjson issues "$(list "repos/$slug/issues")" \
+  --argjson wip "$(list "repos/$slug/issues/_wip")" \
+  '{path: $path, exists: $exists, guide: $guide, issues: $issues, wip: $wip}')
+
+jq -n \
+  --arg slug "$slug" \
+  --arg dir "$dir" \
+  --argjson repo "$repo" \
+  --argjson sk "${sk_entry:-null}" \
+  --argjson product "$product" \
+  --argjson forum "$forum" \
+  '{
+    slug: $slug,
+    checkout: $dir,
+    repo: $repo,
+    simplkode: (if $sk then $sk | {pinned, overrides} else null end),
+    product: $product,
+    forum: $forum
+  }' | yq -P
