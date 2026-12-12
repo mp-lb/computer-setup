@@ -381,18 +381,20 @@ layers:
     schema: org.gnome.desktop.wm.keybindings
     set: show-desktop ['<Super>d']
 
+  # All our wallpapers go in Pictures, so the others are a click away in
+  # Settings > Appearance; one is set as the background.
   wallpaper-files:
     kind: file
-    src: artifacts/wallpapers/tubes
-    dest: ~/.local/share/backgrounds/tubes
+    src: artifacts/wallpapers/images
+    dest: ~/Pictures/Wallpapers
 
   wallpaper:
     kind: gsettings
     schema: org.gnome.desktop.background
     needs: [wallpaper-files]
     set: |
-      picture-uri 'file://${HOME}/.local/share/backgrounds/tubes/tubes-l.jxl'
-      picture-uri-dark 'file://${HOME}/.local/share/backgrounds/tubes/tubes-d.jxl'
+      picture-uri 'file://${HOME}/Pictures/Wallpapers/glass-shapes.jpg'
+      picture-uri-dark 'file://${HOME}/Pictures/Wallpapers/glass-shapes.jpg'
 
   # The account picture on the login and lock screens, set through
   # AccountsService, which keeps its own copy (the check compares that copy
