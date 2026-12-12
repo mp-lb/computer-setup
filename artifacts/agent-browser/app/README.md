@@ -11,6 +11,7 @@ agent-browser start            # start the browser if needed; prints its debug p
 agent-browser status           # whether it's running, its port and tab groups
 agent-browser view [GROUP]     # open a window onto it, on GROUP's tab if given (the "Agent browser" app does this)
 agent-browser stop             # stop the browser and its screen
+agent-browser new-group        # print a new random tab group name for this session
 agent-browser open GROUP URL   # open URL in a new tab in tab group GROUP; prints the tab's CDP target id
 agent-browser close GROUP      # close every tab in tab group GROUP
 agent-browser tabs [--json]    # list tab groups and their tabs
@@ -56,6 +57,10 @@ await browser.close(); // only disconnects; the browser keeps running
   its service worker over CDP. Each group gets a color from its name.
 - Closing a group never closes the browser: if those were the window's last
   tabs, a blank tab is left.
+- Chromium saves every tab group, so it starts with `--restore-last-session`:
+  after a restart (or a crash or reboot) the open groups come back as they
+  were. Otherwise each would stay behind as a closed saved group, and the next
+  `open` would make a second group of the same name.
 - Chromium starts with `--disable-blink-features=AutomationControlled`, so
   pages don't see `navigator.webdriver = true` (which remote debugging would
   otherwise set) and bot checks like Cloudflare Turnstile let it through.
