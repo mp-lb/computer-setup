@@ -1,0 +1,11 @@
+# Ghostty config (https://ghostty.org/docs/config).
+font-family = Berkeley Mono
+font-size = 11
+theme = dark:Catppuccin Mocha,light:Catppuccin Latte
+window-padding-x = 10
+window-padding-y = 8
+
+# Ctrl+V pastes. Ctrl+C copies when text is selected, and otherwise still
+# interrupts.
+keybind = ctrl+v=paste_from_clipboard
+keybind = performable:ctrl+c=copy_to_clipboard

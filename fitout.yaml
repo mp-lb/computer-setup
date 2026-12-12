@@ -231,6 +231,40 @@ layers:
       key: https://download.sublimetext.com/sublimehq-rpm-pub.gpg
       leaves: /opt/sublime_text
 
+  # Ghostty, the terminal. Its Fedora builds come from a Copr, as Ghostty's
+  # docs suggest; Ptyxis stays as GNOME's fallback.
+  ghostty-repo:
+    name: Ghostty package repository
+    kind: copr
+    project: scottames/ghostty
+
+  ghostty:
+    name: Ghostty
+    url: https://ghostty.org/download
+    needs: [ghostty-repo]
+    linux: { kind: package, names: ghostty }
+
+  ghostty-config:
+    name: Ghostty settings (font, theme, Ctrl+V paste)
+    kind: file
+    src: artifacts/ghostty/config
+    dest: ~/.config/ghostty/config
+    needs: [ghostty, berkeley-mono]
+
+  # GNOME opens the default terminal through xdg-terminal-exec when it's
+  # installed, and Ptyxis otherwise.
+  default-terminal-exec:
+    name: xdg-terminal-exec
+    kind: package
+    names: xdg-terminal-exec
+
+  default-terminal:
+    name: Ghostty as the default terminal
+    kind: file
+    src: artifacts/xdg-terminals/xdg-terminals.list
+    dest: ~/.config/xdg-terminals.list
+    needs: [ghostty, default-terminal-exec]
+
   artcraft:
     name: ArtCraft launcher
     url: https://getartcraft.com/apps
@@ -391,13 +425,15 @@ layers:
     schema: org.gnome.shell
     remove: enabled-extensions background-logo@fedorahosted.org
 
-  # The dock itself stays GNOME's default; only the pins are set.
+  # The dock itself stays GNOME's default; only the pins are set. simplvoice
+  # is built from source (mp-lb/simplvoice), so no layer installs it; GNOME
+  # skips the pin until it's there.
   dock-pins:
     kind: gsettings
     schema: org.gnome.shell
-    needs: [forum, simplkode]
+    needs: [forum, simplkode, ghostty, 1password, agent-browser-launcher]
     keep: app-picker-layout       # GNOME reorders the app grid when pins change
-    set: favorite-apps ['org.mozilla.firefox.desktop', 'simplkode-desktop.desktop', 'forum-desktop.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Ptyxis.desktop']
+    set: favorite-apps ['org.mozilla.firefox.desktop', 'simplkode-desktop.desktop', 'forum-desktop.desktop', 'dev.mp-lb.Simplvoice.desktop', 'org.gnome.Nautilus.desktop', 'com.mitchellh.ghostty.desktop', 'com.onepassword.OnePassword.desktop', 'agent-browser.desktop']
 
   # Firefox: AI and VPN off, sidebar tabs, dark, a bare new tab (no shortcuts,
   # widgets, weather or stories), its password manager off (1Password does
