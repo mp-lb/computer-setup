@@ -445,13 +445,14 @@ layers:
     dest: /etc/firefox/policies/policies.json
     finish: Restart Firefox, then check about:policies.
 
-  # Folders in ~/Work: scratch space, app instances, archived projects.
+  # Folders in ~/Work: scratch space, app instances, archived projects, and
+  # _meta for state shared by agents across repos (such as the fleet-changes lock).
   work-folders:
-    name: ~/Work folders (_scratch, _instances, _archive)
+    name: ~/Work folders (_scratch, _instances, _archive, _meta)
     kind: sh
-    up: mkdir -p ~/Work/_scratch ~/Work/_instances ~/Work/_archive
-    check: test -d ~/Work/_scratch && test -d ~/Work/_instances && test -d ~/Work/_archive
-    down: rmdir ~/Work/_scratch ~/Work/_instances ~/Work/_archive 2>/dev/null || true
+    up: mkdir -p ~/Work/_scratch ~/Work/_instances ~/Work/_archive ~/Work/_meta
+    check: test -d ~/Work/_scratch && test -d ~/Work/_instances && test -d ~/Work/_archive && test -d ~/Work/_meta
+    down: rmdir ~/Work/_scratch ~/Work/_instances ~/Work/_archive ~/Work/_meta 2>/dev/null || true
 
   # Runtimes and CLIs, through mise. Logins are out of scope: they expire and
   # get redone, so they aren't setup.
