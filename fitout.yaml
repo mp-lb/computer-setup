@@ -549,7 +549,7 @@ layers:
     src: artifacts/bash/path.sh
     dest: ~/.bashrc.d/computer-setup-path.sh
     needs: [mise, npm-prefix]
-  # Our own scripts, such as inspect-repo. ~/Work/_bin links to
+  # Our own scripts, such as inspect-repo and inspect-product. ~/Work/_bin links to
   # artifacts/work-bin in this checkout, so a pull updates them; the shells'
   # path files (artifacts/zsh/zshenv, artifacts/bash/path.sh) put it on PATH
   # too.
