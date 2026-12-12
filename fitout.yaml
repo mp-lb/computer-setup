@@ -96,6 +96,11 @@ layers:
     url: https://www.blender.org/download/
     linux: { kind: flatpak, id: org.blender.Blender }
 
+  kiwix:
+    name: Kiwix
+    url: https://flathub.org/apps/org.kiwix.desktop
+    linux: { kind: flatpak, id: org.kiwix.desktop }
+
   obs-studio:
     name: OBS Studio
     url: https://obsproject.com/download
