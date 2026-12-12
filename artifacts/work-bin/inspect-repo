@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Print everything we know about a repo as YAML: its details (mp-lb.yaml, or
-# .simplkode/config.yaml for an external repo), this machine's Simplkode entry,
-# its product manifest and its Forum folder (guide, issues).
+# .simplkode/config.yaml for an external repo), the .simplkode/config.yaml it
+# should have (a MAP Lab repo's mp-lb.yaml merged over its product manifest),
+# this machine's Simplkode entry, its product manifest and its Forum folder
+# (guide, issues).
 #   inspect-repo <slug>
 set -euo pipefail
 
@@ -36,6 +38,14 @@ if [[ -n $product_slug ]]; then
   product=$(fm read "products/$product_slug.yaml" --store "$store" 2>/dev/null | yq -o json || echo null)
 fi
 
+# The Simplkode config a MAP Lab repo should have: the product's fields, then
+# the repo's own on top, keeping the fields Simplkode reads.
+config=null
+if [[ -f $dir/mp-lb.yaml ]]; then
+  config=$(jq -n --argjson p "$product" --argjson r "$repo" \
+    '($p // {}) + $r | {slug, type, remote, emoji, description, tags, setupCommand} | with_entries(select(.value != null))')
+fi
+
 # Forum folder: guide and issues (names only).
 list() {
   { fm ls "$1" --store "$store" 2>/dev/null || true; } |
@@ -55,12 +65,14 @@ jq -n \
   --arg dir "$dir" \
   --argjson repo "$repo" \
   --argjson sk "${sk_entry:-null}" \
+  --argjson config "$config" \
   --argjson product "$product" \
   --argjson forum "$forum" \
   '{
     slug: $slug,
     checkout: $dir,
     repo: $repo,
+    simplkodeConfig: $config,
     simplkode: (if $sk then $sk | {pinned, overrides} else null end),
     product: $product,
     forum: $forum
