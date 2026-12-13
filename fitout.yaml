@@ -688,7 +688,7 @@ layers:
 
   bond-skills:
     kind: forum-skills
-    store: felixsebastian/bond-contracting
+    store: mp-lb/bond
     folder: /skills
     default: false
     needs: [forum-login]
