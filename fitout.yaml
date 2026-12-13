@@ -517,6 +517,13 @@ layers:
 
   task: { kind: mise-tool, tool: "aqua:go-task/task@latest" }
   typst: { kind: mise-tool, tool: typst@latest }
+  # Adriatic uses Godot 4.8 and launches the editor and game from the CLI.
+  godot:
+    kind: mise-tool
+    tool: godot@4.8-stable
+    owns:
+      safe: [~/.cache/godot]
+      data: [~/.config/godot, ~/.local/share/godot]
   # Headless DOCX-to-PDF conversion (soffice --convert-to), which Nexus's
   # document generation and its tests run locally. Fedora's base LibreOffice
   # has no Writer, so soffice can't open .docx without it.
