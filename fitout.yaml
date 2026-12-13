@@ -694,12 +694,6 @@ layers:
     folder: /skills
     needs: [forum-login]
 
-  arcnet-skills:
-    kind: forum-skills
-    store: mp-lb/arcnet
-    folder: /skills
-    needs: [forum-login]
-
   bond-skills:
     kind: forum-skills
     store: mp-lb/bond
