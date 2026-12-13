@@ -577,6 +577,8 @@ layers:
   forum-cli: { kind: npm, package: "@mp-lb/forum-cli" }
   zapper: { kind: npm, package: "@mp-lb/zapper" }
   arcnet: { kind: npm, package: "@mp-lb/arcnet" }
+  # Writes a repo's local development secrets from Forum (zap task get-local-secrets).
+  local-secrets: { kind: npm, package: "@mp-lb/local-secrets" }
   # simplkode's CLI, as `simplkode` and `sk`: runs a headless computer (`sk up`).
   simplkode-cli: { kind: npm, package: simplkode }
   # Compiles a repo's context/index.md into AGENTS.md (zap task context-build).
