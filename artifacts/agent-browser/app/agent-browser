@@ -2,9 +2,10 @@
 // agent-browser: one shared Chromium for agents, on its own invisible screen.
 // See README.md next to this file.
 
-import { spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { randomInt } from "node:crypto";
 import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,9 +17,15 @@ const USAGE = `Usage:
                                  (GROUP can be an agent-browser://GROUP link)
   agent-browser stop             stop the browser and its screen
   agent-browser new-group        print a new random tab group name for this session
-  agent-browser open GROUP URL   open URL in a new tab in tab group GROUP; prints the tab's CDP target id
+  agent-browser open GROUP URL   open URL in a new tab in tab group GROUP (each group has its own window);
+                                 prints the tab's id
+  agent-browser run GROUP [TAB]  run JavaScript from stdin against GROUP's newest tab (or tab id TAB),
+                                 with Playwright's page, context and browser in scope; prints what it returns
+  agent-browser screenshot GROUP [TAB] [--out FILE]
+                                 save a screenshot of GROUP's newest tab (or TAB); prints the file's path
   agent-browser close GROUP      close every tab in tab group GROUP
-  agent-browser tabs [--json]    list tab groups and their tabs`;
+  agent-browser tabs [GROUP] [--json]
+                                 list tab groups and their tabs, with tab ids`;
 
 const SIZE = process.env.AGENT_BROWSER_SIZE || "1600x900";
 const DATA = join(process.env.XDG_DATA_HOME || join(homedir(), ".local/share"), "agent-browser");
@@ -164,19 +171,39 @@ async function inExtension(fn, ...args) {
   return result.value;
 }
 
+// Each tab group has a window of its own. Chromium only draws a window's front
+// tab, so a group's tab can be in front (for screenshots and input) without
+// switching anyone else's, and new windows open behind the one the user sees.
 async function openTab(group, url) {
   const color = COLORS[[...group].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % COLORS.length];
-  return inExtension(async (group, url, color) => {
-    const [win] = await chrome.windows.getAll({ windowTypes: ["normal"] });
-    const tab = await chrome.tabs.create({ url, windowId: win.id, active: true });
-    const [existing] = await chrome.tabGroups.query({ title: group, windowId: win.id });
-    const groupId = await chrome.tabs.group(existing
-      ? { groupId: existing.id, tabIds: [tab.id] }
-      : { tabIds: [tab.id], createProperties: { windowId: win.id } });
-    if (!existing) await chrome.tabGroups.update(groupId, { title: group, color });
+  const [width, height] = SIZE.split("x").map(Number);
+  return inExtension(async (group, url, color, width, height) => {
+    const [existing] = await chrome.tabGroups.query({ title: group });
+    let tab;
+    if (existing) {
+      tab = await chrome.tabs.create({ url, windowId: existing.windowId, active: true });
+      await chrome.tabs.group({ groupId: existing.id, tabIds: [tab.id] });
+    } else {
+      // A new window always lands on top of the screen, so raise the one that
+      // was in front again.
+      const front = await chrome.windows.getLastFocused().catch(() => null);
+      const win = await chrome.windows.create({ url, focused: false, left: 0, top: 0, width, height });
+      if (front) await chrome.windows.update(front.id, { focused: true });
+      [tab] = win.tabs;
+      const groupId = await chrome.tabs.group({ tabIds: [tab.id], createProperties: { windowId: win.id } });
+      await chrome.tabGroups.update(groupId, { title: group, color });
+    }
     const target = (await chrome.debugger.getTargets()).find((t) => t.tabId === tab.id);
     return target.id;
-  }, group, url, color);
+  }, group, url, color, width, height);
+}
+
+// Brings a tab to the front of its group's window, so Chromium draws it.
+async function frontTab(targetId) {
+  return inExtension(async (targetId) => {
+    const target = (await chrome.debugger.getTargets()).find((t) => t.id === targetId);
+    if (target?.tabId) await chrome.tabs.update(target.tabId, { active: true });
+  }, targetId);
 }
 
 async function closeGroup(group) {
@@ -185,8 +212,8 @@ async function closeGroup(group) {
     let closed = 0;
     for (const g of groups) {
       const tabs = await chrome.tabs.query({ groupId: g.id });
-      // Closing a window's last tab would close the browser, so leave a blank one.
-      if ((await chrome.tabs.query({ windowId: g.windowId })).length === tabs.length)
+      // Closing the browser's last tab would close the browser, so leave a blank one.
+      if ((await chrome.tabs.query({})).length === tabs.length)
         await chrome.tabs.create({ windowId: g.windowId, active: false });
       await chrome.tabs.remove(tabs.map((t) => t.id));
       closed += tabs.length;
@@ -195,14 +222,13 @@ async function closeGroup(group) {
   }, group);
 }
 
-// Brings the group's first tab to the front and expands the group.
+// Brings the group's window to the front and expands the group.
 async function showGroup(group) {
   const found = await inExtension(async (group) => {
     const [g] = await chrome.tabGroups.query({ title: group });
     if (!g) return false;
     await chrome.tabGroups.update(g.id, { collapsed: false });
-    const [tab] = await chrome.tabs.query({ groupId: g.id });
-    await chrome.tabs.update(tab.id, { active: true });
+    await chrome.windows.update(g.windowId, { focused: true });
     return true;
   }, group);
   if (!found) console.error(`No tab group named ${group}; showing the browser as it is`);
@@ -212,7 +238,8 @@ async function listTabs() {
   return inExtension(async () => {
     const tabs = await chrome.tabs.query({});
     const groups = await chrome.tabGroups.query({});
-    const tab = (t) => ({ title: t.title, url: t.url || t.pendingUrl });
+    const ids = new Map((await chrome.debugger.getTargets()).filter((t) => t.tabId).map((t) => [t.tabId, t.id]));
+    const tab = (t) => ({ id: ids.get(t.id), title: t.title, url: t.url || t.pendingUrl });
     return {
       groups: groups.map((g) => ({ name: g.title, tabs: tabs.filter((t) => t.groupId === g.id).map(tab) })),
       ungrouped: tabs.filter((t) => t.groupId === -1).map(tab),
@@ -223,10 +250,56 @@ async function listTabs() {
 const printTabs = ({ groups, ungrouped }) => {
   for (const g of groups) {
     console.log(`${g.name} (${g.tabs.length} tab${g.tabs.length === 1 ? "" : "s"})`);
-    for (const t of g.tabs) console.log(`  ${t.title} — ${t.url}`);
+    for (const t of g.tabs) console.log(`  ${t.id}  ${t.title} — ${t.url}`);
   }
-  console.log(`Ungrouped: ${ungrouped.length} tab${ungrouped.length === 1 ? "" : "s"}`);
+  if (ungrouped) console.log(`Ungrouped: ${ungrouped.length} tab${ungrouped.length === 1 ? "" : "s"}`);
 };
+
+// Playwright (playwright-core) is a global npm package (computer-setup's
+// agent-browser-playwright layer); global packages aren't on Node's import path.
+function playwright() {
+  const root = execFileSync("npm", ["root", "-g"], { encoding: "utf8" }).trim();
+  try { return createRequire(join(root, "noop.js"))("playwright-core"); }
+  catch { die("Playwright isn't installed. Install it with: npm install -g playwright-core"); }
+}
+
+// Connects Playwright to GROUP's tab: TAB (a tab id) if given, else the group's
+// newest tab. Disconnecting afterwards leaves the browser and its tabs as they are.
+async function withTab(group, tabId, fn) {
+  const { groups } = await listTabs();
+  const g = groups.find((g) => g.name === group);
+  if (!g?.tabs.length) die(`No tabs in tab group ${group}. Open one with: agent-browser open ${group} URL`);
+  const id = tabId || g.tabs.at(-1).id;
+  if (!g.tabs.some((t) => t.id === id)) die(`Tab ${id} isn't in tab group ${group}; see: agent-browser tabs ${group}`);
+  await frontTab(id);
+  const browser = await playwright().chromium.connectOverCDP(`http://127.0.0.1:${await browserUp()}`);
+  try {
+    const context = browser.contexts()[0];
+    let page;
+    for (const p of context.pages()) {
+      const session = await context.newCDPSession(p);
+      const { targetInfo } = await session.send("Target.getTargetInfo");
+      await session.detach();
+      if (targetInfo.targetId === id) { page = p; break; }
+    }
+    if (!page) die(`Couldn't connect to tab ${id}`);
+    page.setDefaultTimeout(15_000);
+    return await fn({ page, context, browser });
+  } finally {
+    await browser.close();
+  }
+}
+
+async function screenshot(page, group, out) {
+  if (!out) {
+    mkdirSync(join(RUN, "screenshots"), { recursive: true });
+    out = join(RUN, "screenshots", `${group}-${Date.now()}.png`);
+  }
+  await page.screenshot({ path: out });
+  return out;
+}
+
+const readStdin = async () => { let s = ""; for await (const c of process.stdin) s += c; return s; };
 
 const [cmd, ...args] = process.argv.slice(2);
 switch (cmd) {
@@ -268,9 +341,30 @@ switch (cmd) {
     console.log(`Closed ${await closeGroup(args[0])} tab(s)`);
     break;
   case "tabs": {
-    const tabs = await listTabs();
-    if (args[0] === "--json") console.log(JSON.stringify(tabs));
+    const json = args.includes("--json");
+    const group = args.find((a) => a !== "--json");
+    let tabs = await listTabs();
+    if (group) tabs = { groups: tabs.groups.filter((g) => g.name === group) };
+    if (json) console.log(JSON.stringify(tabs));
     else printTabs(tabs);
+    break;
+  }
+  case "run": {
+    if (args.length < 1 || args.length > 2) die("Usage: agent-browser run GROUP [TAB] < script.js");
+    const [group, tabId] = args;
+    const code = await readStdin();
+    const AsyncFunction = (async () => {}).constructor;
+    const result = await withTab(group, tabId, ({ page, context, browser }) =>
+      new AsyncFunction("page", "context", "browser", "screenshot", code)(
+        page, context, browser, (out) => screenshot(page, group, out)));
+    if (result !== undefined) console.log(typeof result === "string" ? result : JSON.stringify(result, null, 2));
+    break;
+  }
+  case "screenshot": {
+    const i = args.indexOf("--out");
+    const out = i >= 0 ? args.splice(i, 2)[1] : undefined;
+    if (args.length < 1 || args.length > 2) die("Usage: agent-browser screenshot GROUP [TAB] [--out FILE]");
+    console.log(await withTab(args[0], args[1], ({ page }) => screenshot(page, args[0], out)));
     break;
   }
   case undefined: case "help": case "-h": case "--help":

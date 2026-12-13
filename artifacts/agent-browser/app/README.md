@@ -9,12 +9,14 @@ one-time code. When and how agents should use it is in the `web-browsing` skill
 ```sh
 agent-browser start            # start the browser if needed; prints its debug port
 agent-browser status           # whether it's running, its port and tab groups
-agent-browser view [GROUP]     # open a window onto it, on GROUP's tab if given (the "Agent browser" app does this)
+agent-browser view [GROUP]     # open a window onto it, on GROUP's window if given (the "Agent browser" app does this; agents don't)
 agent-browser stop             # stop the browser and its screen
 agent-browser new-group        # print a new random tab group name for this session
-agent-browser open GROUP URL   # open URL in a new tab in tab group GROUP; prints the tab's CDP target id
+agent-browser open GROUP URL   # open URL in a new tab in tab group GROUP; prints the tab's id
+agent-browser run GROUP [TAB]  # run JavaScript from stdin against GROUP's newest tab (or tab id TAB); prints what it returns
+agent-browser screenshot GROUP [TAB] [--out FILE]  # screenshot GROUP's newest tab (or TAB); prints the file's path
 agent-browser close GROUP      # close every tab in tab group GROUP
-agent-browser tabs [--json]    # list tab groups and their tabs
+agent-browser tabs [GROUP] [--json]  # list tab groups and their tabs, with tab ids
 ```
 
 A link `agent-browser://GROUP` (in a chat's notes, say) does the same as
@@ -22,23 +24,22 @@ A link `agent-browser://GROUP` (in a chat's notes, say) does the same as
 
 ## Driving a tab
 
-Connect over the Chrome DevTools Protocol on the debug port, and find the tab
-by the target id `open` printed. With Playwright:
+`run` reads a script from stdin, so there's no file to write. It runs with
+Playwright's `page` (the tab), `context` and `browser` in scope, plus
+`screenshot(file?)`, which saves a screenshot and returns its path. Whatever
+the script returns is printed, as JSON unless it's a string. Each run connects,
+acts and disconnects; the tab and its page stay as they are between runs.
 
-```js
-const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
-const context = browser.contexts()[0];
-async function tabById(id) {
-  for (const page of context.pages()) {
-    const session = await context.newCDPSession(page);
-    const { targetInfo } = await session.send("Target.getTargetInfo");
-    await session.detach();
-    if (targetInfo.targetId === id) return page;
-  }
-}
-// ...
-await browser.close(); // only disconnects; the browser keeps running
+```sh
+agent-browser run k7q2 <<'EOF'
+await page.getByLabel("Email").fill("someone@example.com");
+await page.getByRole("button", { name: "Continue" }).click();
+return { url: page.url(), shot: await screenshot() };
+EOF
 ```
+
+Actions time out after 15 seconds. Playwright's real mouse and keyboard input
+(`page.mouse`, `page.keyboard`) works where a site ignores programmatic fills.
 
 ## How it works
 
@@ -55,8 +56,8 @@ await browser.close(); // only disconnects; the browser keeps running
 - Tab groups aren't part of CDP, so a small extension (`extension/`, loaded on
   every start) exposes Chrome's tabs and tabGroups APIs; the CLI calls them in
   its service worker over CDP. Each group gets a color from its name.
-- Closing a group never closes the browser: if those were the window's last
-  tabs, a blank tab is left.
+- Closing a group closes its window, but never the browser: if those were the
+  browser's last tabs, a blank tab is left.
 - Chromium saves every tab group, so it starts with `--restore-last-session`:
   after a restart (or a crash or reboot) the open groups come back as they
   were. Otherwise each would stay behind as a closed saved group, and the next
@@ -64,8 +65,16 @@ await browser.close(); // only disconnects; the browser keeps running
 - Chromium starts with `--disable-blink-features=AutomationControlled`, so
   pages don't see `navigator.webdriver = true` (which remote debugging would
   otherwise set) and bot checks like Cloudflare Turnstile let it through.
-- Background tabs aren't throttled, since agents work in them while another tab
-  is in front.
+- Each tab group gets a window of its own, all the size of the screen. Chromium
+  only draws a window's front tab, so `run` and `screenshot` bring their tab to
+  the front of its group's window, which switches no one else's tab. Windows
+  behind others still draw, and a new window opens behind the one in front, so
+  agents never change what the user is watching. `view GROUP` raises GROUP's
+  window.
+- Background tabs aren't throttled, so a page keeps running while another tab
+  of its group is in front.
+- `run` and `screenshot` use `playwright-core`, installed globally by
+  computer-setup's `agent-browser-playwright` layer.
 
 It's installed by computer-setup's `agent-browser` layers: this folder goes to
 `~/.local/lib/agent-browser`, the command to `~/.local/bin`, and the "Agent

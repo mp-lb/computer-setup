@@ -139,7 +139,8 @@ layers:
     finish: Restart Chromium, then check chrome://policy.
 
   # agent-browser: one Chromium agents share, on an invisible screen, that the
-  # user opens a window onto to step in (artifacts/agent-browser/app/README.md).
+  # user opens a window onto to watch or step in, and only when they choose
+  # (artifacts/agent-browser/app/README.md).
   # TigerVNC gives it the screen (Xvnc) and the window (vncviewer).
   agent-browser-deps:
     name: TigerVNC (agent-browser's screen and viewer)
@@ -157,10 +158,14 @@ layers:
     owns:
       data: [~/.local/share/agent-browser]
 
+  # Playwright's library without its own browsers: `agent-browser run` and
+  # `screenshot` drive the agent browser's tabs with it.
+  agent-browser-playwright: { kind: npm, package: playwright-core, needs: [npm-prefix] }
+
   agent-browser:
     name: agent-browser command
     kind: sh
-    needs: [agent-browser-app]
+    needs: [agent-browser-app, agent-browser-playwright]
     up: mkdir -p ~/.local/bin && ln -sfn ~/.local/lib/agent-browser/agent-browser ~/.local/bin/agent-browser
     check: test "$(readlink ~/.local/bin/agent-browser)" = "$HOME/.local/lib/agent-browser/agent-browser"
     down: '[ -L ~/.local/bin/agent-browser ] && rm ~/.local/bin/agent-browser || true'
