@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Print everything we know about a product as YAML: its manifest
-# (mp-lb/mp-lb::products/<slug>.yaml: name, priority, icon, releases...) and,
-# for each of its repos, what inspect-repo knows (details, Simplkode entry,
-# Forum folder).
+# (mp-lb/mp-lb::products/<slug>/product.yaml: name, priority, icon, releases...)
+# and, for each of its repos, what inspect-repo knows (registry entry, Simplkode
+# entry, Forum folder).
 #   inspect-product <slug>
 set -euo pipefail
 
@@ -13,7 +13,8 @@ if [[ -z $slug || $slug == -h || $slug == --help ]]; then
   exit 2
 fi
 
-if ! manifest=$(fm read "products/$slug.yaml" --store "$store" 2>/dev/null); then
+path=products/$slug/product.yaml
+if ! manifest=$(fm read "$path" --store "$store" 2>/dev/null); then
   echo "inspect-product: no product '$slug' in $store::products/" >&2
   exit 1
 fi
@@ -21,16 +22,16 @@ manifest=$(yq -o json <<<"$manifest")
 
 bin=$(dirname "${BASH_SOURCE[0]}")
 repos='[]'
-for repo in $(jq -r '.repos // [] | .[]' <<<"$manifest"); do
+for repo in $(jq -r '.repos // [] | .[].slug' <<<"$manifest"); do
   # The product is printed once, at the top, not again under each repo.
-  details=$("$bin/inspect-repo" "$repo" 2>/dev/null | yq -o json 'del(.product)' ||
+  details=$("$bin/inspect-repo" "$repo" 2>/dev/null | yq -o json 'del(.product, .owner)' ||
     jq -n --arg s "$repo" '{slug: $s, error: "inspect-repo failed"}')
   repos=$(jq -c --argjson r "$details" '. + [$r]' <<<"$repos")
 done
 
 jq -n \
   --arg slug "$slug" \
-  --arg path "$store::products/$slug.yaml" \
+  --arg path "$store::$path" \
   --argjson manifest "$manifest" \
   --argjson repos "$repos" \
-  '{slug: $slug, path: $path, manifest: $manifest, repos: $repos}' | yq -P
+  '{slug: $slug, path: $path, manifest: ($manifest | del(.repos)), repos: $repos}' | yq -P

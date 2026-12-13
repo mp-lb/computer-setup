@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# Print everything we know about a repo as YAML: its details (mp-lb.yaml, or
-# .simplkode/config.yaml for an external repo), the .simplkode/config.yaml it
-# should have (a MAP Lab repo's mp-lb.yaml merged over its product manifest),
-# this machine's Simplkode entry, its product manifest and its Forum folder
-# (guide, issues).
+# Print everything we know about a repo as YAML: its entry in the registry
+# (the product or partner file that lists it), the .simplkode/config.yaml a git
+# repo should have (its entry merged over its product), this machine's
+# Simplkode entry, its owner's manifest and its Forum folder (guide, issues).
 #   inspect-repo <slug>
 set -euo pipefail
 
@@ -14,37 +13,39 @@ if [[ -z $slug || $slug == -h || $slug == --help ]]; then
   exit 2
 fi
 
+# The registry: every product and partner file, as one JSON object per line.
+registry() {
+  local kind=$1 paths
+  paths=$(fm ls "${kind}s" --store "$store" 2>/dev/null | grep '/$' | sed "s#/\$#/$kind.yaml#; s#^#${kind}s/#")
+  [[ -z $paths ]] && return 0
+  # shellcheck disable=SC2086
+  fm cat -s $'\n---\n' $paths --store "$store" | yq -o json -I0 "{\"kind\": \"$kind\", \"manifest\": .}"
+}
+owner=$({ registry product; registry partner; } |
+  jq -c --arg s "$slug" 'select(any(.manifest.repos[]?; .slug == $s))' | head -n 1)
+if [[ -z $owner ]]; then
+  echo "inspect-repo: no repo '$slug' in $store::products/ or partners/" >&2
+  exit 1
+fi
+kind=$(jq -r '.kind' <<<"$owner")
+manifest=$(jq -c '.manifest' <<<"$owner")
+entry=$(jq -c --arg s "$slug" '.repos[] | select(.slug == $s)' <<<"$manifest")
+
+# The Simplkode config a git repo should have: its product's fields, then the
+# entry's own on top, keeping the fields Simplkode reads.
+config=null
+if [[ $(jq -r '.type' <<<"$entry") == github ]]; then
+  base=$([[ $kind == product ]] && jq -c '{emoji, description, tags}' <<<"$manifest" || echo '{}')
+  config=$(jq -n --argjson p "$base" --argjson r "$entry" \
+    '$p + $r | {slug, type, remote, emoji, description, tags, setupCommand} | with_entries(select(.value != null))')
+fi
+
 # This machine's Simplkode entry (empty if Simplkode isn't reachable).
 sk_entry=$(sk repos export 2>/dev/null | jq -c --arg s "$slug" '.repos[] | select(.slug == $s)' || true)
 dir=$(jq -r '.localPath // empty' <<<"${sk_entry:-{\}}")
 dir=${dir/#\~/$HOME}
 dir=${dir:-$HOME/Work/$slug}
-
-repo=null
-for f in mp-lb.yaml .simplkode/config.yaml; do
-  if [[ -f $dir/$f ]]; then
-    repo=$(yq -o json "$dir/$f")
-    break
-  fi
-done
-if [[ $repo == null && -z $sk_entry ]]; then
-  echo "inspect-repo: no repo '$slug' in Simplkode or at $dir" >&2
-  exit 1
-fi
-
-product=null
-product_slug=$(jq -r '.product // empty' <<<"$repo")
-if [[ -n $product_slug ]]; then
-  product=$(fm read "products/$product_slug.yaml" --store "$store" 2>/dev/null | yq -o json || echo null)
-fi
-
-# The Simplkode config a MAP Lab repo should have: the product's fields, then
-# the repo's own on top, keeping the fields Simplkode reads.
-config=null
-if [[ -f $dir/mp-lb.yaml ]]; then
-  config=$(jq -n --argjson p "$product" --argjson r "$repo" \
-    '($p // {}) + $r | {slug, type, remote, emoji, description, tags, setupCommand} | with_entries(select(.value != null))')
-fi
+[[ $(jq -r '.type' <<<"$entry") == forum ]] && dir=
 
 # Forum folder: guide and issues (names only).
 list() {
@@ -63,17 +64,20 @@ forum=$(jq -n \
 jq -n \
   --arg slug "$slug" \
   --arg dir "$dir" \
-  --argjson repo "$repo" \
-  --argjson sk "${sk_entry:-null}" \
+  --arg kind "$kind" \
+  --arg path "$store::${kind}s/$(jq -r '.slug' <<<"$manifest")/$kind.yaml" \
+  --argjson entry "$entry" \
+  --argjson manifest "$manifest" \
   --argjson config "$config" \
-  --argjson product "$product" \
+  --argjson sk "${sk_entry:-null}" \
   --argjson forum "$forum" \
   '{
     slug: $slug,
-    checkout: $dir,
-    repo: $repo,
+    checkout: (if $dir == "" then null else $dir end),
+    owner: {kind: $kind, path: $path},
+    repo: $entry,
     simplkodeConfig: $config,
     simplkode: (if $sk then $sk | {pinned, overrides} else null end),
-    product: $product,
+    ($kind): ($manifest | del(.repos)),
     forum: $forum
   }' | yq -P
