@@ -676,22 +676,24 @@ layers:
     check: s=$(fm auth status 2>&1) && ! printf '%s' "$s" | grep -q 'Not authenticated'
     needs: [forum-cli]
 
-  # Forum skills packs. MAP Lab, Dev, FSS Stack and ArcNet go on every computer; the
-  # personal packs are separable work, so they're only ticked if chosen.
+  # Install MAP Lab by default. Choose partner and personal packs separately.
   forum-skills:
     kind: forum-skills
     store: mplb/skills
     needs: [forum-login]
 
-  dev-skills:
+  personal-skills:
     kind: forum-skills
-    store: mplb/dev-skills
+    store: felixsebastian/skills
+    folder: /skills
+    default: false
     needs: [forum-login]
 
-  fssstack-skills:
+  media-skills:
     kind: forum-skills
-    store: mplb/fssstack
+    store: felixsebastian/media
     folder: /skills
+    default: false
     needs: [forum-login]
 
   bond-skills:
