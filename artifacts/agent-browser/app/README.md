@@ -4,7 +4,7 @@ One Chromium that agents share, running on its own invisible screen, so it
 never opens a window on the desktop. The user opens a window onto it when they
 want to watch or step in, for example to approve a 1Password login or type a
 one-time code. When and how agents should use it is in the `web-browsing` skill
-(`mp-lb/skills::web-browsing.md`).
+(`mplb/skills::web-browsing.md`).
 
 ```sh
 agent-browser start            # start the browser if needed; prints its debug port

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Print everything we know about a product as YAML: its manifest
-# (mp-lb/mp-lb::products/<slug>/product.yaml: name, priority, icon, releases...)
+# (mplb/mplb::products/<slug>/product.yaml: name, priority, icon, releases...)
 # and, for each of its repos, what inspect-repo knows (registry entry, Simplkode
 # entry, Forum folder).
 #   inspect-product <slug>
 set -euo pipefail
 
-store=mp-lb/mp-lb
+store=mplb/mplb
 slug=${1:-}
 if [[ -z $slug || $slug == -h || $slug == --help ]]; then
   echo "Usage: inspect-product <slug>" >&2

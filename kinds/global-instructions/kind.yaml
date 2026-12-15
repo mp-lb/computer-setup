@@ -3,6 +3,6 @@
 # Each up fetches the current version. Down puts back the files that were
 # there before, or removes them.
 params:
-  store: { required: true }  # Forum store, e.g. mp-lb/mp-lb
+  store: { required: true }  # Forum store, e.g. mplb/mplb
   doc:   { required: true }  # document path in the store
 requires: [cp]

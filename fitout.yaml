@@ -680,23 +680,23 @@ layers:
   # personal packs are separable work, so they're only ticked if chosen.
   forum-skills:
     kind: forum-skills
-    store: mp-lb/skills
+    store: mplb/skills
     needs: [forum-login]
 
   dev-skills:
     kind: forum-skills
-    store: mp-lb/dev-skills
+    store: mplb/dev-skills
     needs: [forum-login]
 
   fssstack-skills:
     kind: forum-skills
-    store: mp-lb/fssstack
+    store: mplb/fssstack
     folder: /skills
     needs: [forum-login]
 
   bond-skills:
     kind: forum-skills
-    store: mp-lb/bond
+    store: mplb/bond
     folder: /skills
     default: false
     needs: [forum-login]
@@ -711,7 +711,7 @@ layers:
   # Global instructions for Claude Code and Codex, from Forum.
   global-instructions:
     kind: global-instructions
-    store: mp-lb/mp-lb
+    store: mplb/mplb
     doc: agents/global-instructions.md
     needs: [forum-login]
 

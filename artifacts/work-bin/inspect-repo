@@ -6,7 +6,7 @@
 #   inspect-repo <slug>
 set -euo pipefail
 
-store=mp-lb/mp-lb
+store=mplb/mplb
 slug=${1:-}
 if [[ -z $slug || $slug == -h || $slug == --help ]]; then
   echo "Usage: inspect-repo <slug>" >&2
