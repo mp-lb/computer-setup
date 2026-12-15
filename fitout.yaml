@@ -302,6 +302,16 @@ layers:
       leaves: /opt/simplkode /usr/bin/simplkode-desktop
       alternatives: simplkode-desktop
 
+  simplvoice:
+    name: simplvoice
+    url: https://mp-lb.dev/projects/simplvoice
+    linux:
+      kind: rpm
+      package: simplvoice
+      github: mp-lb/releases
+      tag: simplvoice-desktop-v*
+      asset: simplvoice-linux-x86_64.rpm
+
   comfyui-download:
     name: Download ComfyUI
     kind: user
@@ -427,15 +437,13 @@ layers:
     schema: org.gnome.shell
     remove: enabled-extensions background-logo@fedorahosted.org
 
-  # The dock itself stays GNOME's default; only the pins are set. simplvoice
-  # is built from source (mp-lb/simplvoice), so no layer installs it; GNOME
-  # skips the pin until it's there.
+  # The dock itself stays GNOME's default; only the pins are set.
   dock-pins:
     kind: gsettings
     schema: org.gnome.shell
-    needs: [forum, simplkode, ghostty, 1password, agent-browser-launcher]
+    needs: [forum, simplkode, simplvoice, ghostty, 1password, agent-browser-launcher]
     keep: app-picker-layout       # GNOME reorders the app grid when pins change
-    set: favorite-apps ['org.mozilla.firefox.desktop', 'simplkode-desktop.desktop', 'forum-desktop.desktop', 'dev.mp-lb.Simplvoice.desktop', 'org.gnome.Nautilus.desktop', 'com.mitchellh.ghostty.desktop', 'com.onepassword.OnePassword.desktop', 'agent-browser.desktop']
+    set: favorite-apps ['org.mozilla.firefox.desktop', 'simplkode-desktop.desktop', 'forum-desktop.desktop', 'simplvoice.desktop', 'org.gnome.Nautilus.desktop', 'com.mitchellh.ghostty.desktop', 'com.onepassword.OnePassword.desktop', 'agent-browser.desktop']
 
   # Firefox: AI and VPN off, sidebar tabs, dark, a bare new tab (no shortcuts,
   # widgets, weather or stories), its password manager off (1Password does
