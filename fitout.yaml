@@ -620,6 +620,12 @@ layers:
     config: artifacts/zsh
 
   # Agent skills
+  # Target the UI skill so unrelated migration skills stay out of context.
+  shadcn-skill:
+    kind: skills
+    source: https://github.com/shadcn-ui/ui/tree/main/skills/shadcn
+    needs: [node, npm-prefix]
+
   clerk-skills:
     kind: skills
     source: clerk/skills
