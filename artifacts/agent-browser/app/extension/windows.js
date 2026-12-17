@@ -1,4 +1,4 @@
-import { inventory, closeSessions, sessions, signature } from "./windows.mjs";
+import { layout, inventory, closeSessions, sessions, signature } from "./windows.mjs";
 
 const main = document.querySelector("main");
 const dialog = document.querySelector("dialog");
@@ -46,7 +46,14 @@ function row(g) {
   open.querySelector("span").textContent = open.title = tab?.title || "No open tabs";
   open.onclick = async () => {
     try {
+      const { side, content } = layout(screen.width, screen.height);
+      const { panel } = await inventory();
+      if (panel) {
+        await chrome.windows.update(panel.windowId, side);
+        await chrome.windows.update(g.windowId, content);
+      }
       if (tab) await chrome.tabs.update(tab.id, { active: true });
+      else if (g.markerId) await chrome.tabs.create({ windowId: g.windowId, active: true });
       await chrome.windows.update(g.windowId, { focused: true });
       visit(g.windowId);
     } catch (error) { report(error); }

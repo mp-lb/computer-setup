@@ -3,7 +3,7 @@
 // See README.md next to this file.
 
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { inventory, closeSessions } from "./extension/windows.mjs";
+import { inventory, closeSessions, layout } from "./extension/windows.mjs";
 import { createHash, randomInt } from "node:crypto";
 import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -173,7 +173,7 @@ async function inExtension(fn, ...args) {
 // switching anyone else's, and new windows open behind the one the user sees.
 async function openTab(group, url, label) {
   const [width, height] = SIZE.split("x").map(Number);
-  return inExtension(async (group, url, label, width, height) => navigator.locks.request("agent-windows", async () => {
+  return inExtension(async (group, url, label, width, height, bounds) => navigator.locks.request("agent-windows", async () => {
     const { groups, panel, marker } = await inventory();
     const existing = groups.find(g => g.name === group);
     let windowId = existing?.windowId;
@@ -182,9 +182,10 @@ async function openTab(group, url, label) {
       await chrome.tabs.update(existing.markerId, { url: markerUrl });
     if (!existing) {
       const front = await chrome.windows.getLastFocused().catch(() => null);
-      const left = panel ? (await chrome.windows.get(panel.windowId)).width : 0;
+      const { side, content } = bounds;
+      if (panel) await chrome.windows.update(panel.windowId, side);
       const win = await chrome.windows.create({
-        url: markerUrl, focused: false, left, top: 0, width: width - left, height,
+        url: markerUrl, focused: false, ...(panel ? content : { left: 0, top: 0, width, height }),
       });
       windowId = win.id;
       if (front) await chrome.windows.update(front.id, { focused: true });
@@ -194,7 +195,7 @@ async function openTab(group, url, label) {
     if (existing?.groupId != null)
       await chrome.tabs.group({ groupId: existing.groupId, tabIds: [tab.id] });
     return (await chrome.debugger.getTargets()).find(t => t.tabId === tab.id).id;
-  }), group, url, label, width, height);
+  }), group, url, label, width, height, layout(width, height));
 }
 
 // Brings a tab to the front of its group's window, so Chromium draws it.
@@ -215,19 +216,18 @@ async function closeGroup(group) {
 
 async function showWindows(group) {
   const [width, height] = SIZE.split("x").map(Number);
-  const found = await inExtension(async (group, width, height) => {
+  const found = await inExtension(async (group, { side, content }) => {
     const { groups, panel } = await inventory();
     const front = await chrome.windows.getLastFocused({ windowTypes: ["normal"] }).catch(() => null);
-    const side = { left: 0, top: 0, width: 240, height };
-    const rail = panel ? await chrome.windows.update(panel.windowId, side)
-      : await chrome.windows.create({ ...side, type: "popup", url: chrome.runtime.getURL("windows.html") });
+    const rail = panel || await chrome.windows.create({ ...side, type: "popup", url: chrome.runtime.getURL("windows.html") });
+    await chrome.windows.update(panel?.windowId ?? rail.id, side);
     for (const win of await chrome.windows.getAll({ windowTypes: ["normal"] }))
-      await chrome.windows.update(win.id, { left: rail.width, top: 0, width: width - rail.width, height });
+      await chrome.windows.update(win.id, content);
     const g = groups.find(g => g.name === group);
     if (g?.groupId != null) await chrome.tabGroups.update(g.groupId, { collapsed: false });
     if (g || front) await chrome.windows.update(g?.windowId ?? front.id, { focused: true });
     return !!g;
-  }, group, width, height);
+  }, group, layout(width, height));
   if (group && !found) console.error(`No window named ${group}; showing the browser as it is`);
 }
 

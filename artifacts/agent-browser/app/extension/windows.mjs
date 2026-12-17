@@ -1,3 +1,13 @@
+// Chromium can restore a popup at full screen width. Never place browser
+// windows using the popup's reported width, even immediately after update().
+export function layout(width, height) {
+  const left = Math.min(240, Math.floor(width / 3));
+  return {
+    side: { left: 0, top: 0, width: left, height },
+    content: { left, top: 0, width: width - left, height },
+  };
+}
+
 // Also serialized into the running extension worker by the CLI.
 export async function inventory() {
   const marker = chrome.runtime.getURL("windows.html#");
