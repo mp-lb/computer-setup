@@ -24,9 +24,11 @@ bin/prove docker keyd      # round-trip steps one at a time and save the diffs
 | `bin/related` | A wider snapshot: every path named like a step, anywhere, plus a deep listing of where setups write |
 | `bin/prove` | Round-trips steps with both snapshots and saves the diffs in `tmp/prove/` |
 
-Forum and GitHub logins are manual steps at the end of a run (`fm auth
-login`, `gh auth login`); the layers that need them come after. Other logins
-(`aws sso login`, `gcloud auth login`, Codex) are yours to run.
+Setup prompts you to sign in to Tailscale (`sudo tailscale up`), Forum
+(`fm auth login`) and GitHub (`gh auth login`) after the unattended steps.
+On Linux, Tailscale starts at boot. Setup skips its prompt if Tailscale is
+already running and signed in. Other logins (`aws sso login`, `gcloud auth
+login`, Codex) are yours to run.
 
 ## Tests
 
