@@ -1,0 +1,10 @@
+:root { color-scheme: dark; background: #14171d; color: #f3f5fa; font: 14px system-ui; }
+body { max-width: 420px; margin: auto; padding: 12px; }
+h1 { font-size: 16px; margin: 8px 4px 20px; }
+button { display: block; text-align: left; width: 100%; background: #222730; color: inherit;
+  border: 1px solid transparent; border-radius: 9px; padding: 12px; margin-bottom: 7px; cursor: pointer; }
+button:hover, button:focus-visible { background: #323b48; }
+button.current { border-color: #7dc5ff; background: #20354a; }
+strong { font: 600 15px monospace; }
+small { float: right; color: #a7bed4; }
+span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-top: 6px; color: #c0cbd9; }

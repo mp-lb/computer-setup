@@ -3,7 +3,8 @@
 // See README.md next to this file.
 
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { randomInt } from "node:crypto";
+import { inventory } from "./extension/windows.mjs";
+import { createHash, randomInt } from "node:crypto";
 import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
@@ -16,7 +17,7 @@ const USAGE = `Usage:
   agent-browser view [GROUP]     open a window to watch or use it, on GROUP's tab if given
                                  (GROUP can be an agent-browser://GROUP link)
   agent-browser stop             stop the browser and its screen
-  agent-browser new-group        print a new random tab group name for this session
+  agent-browser new-group        print this session’s window code (random outside Simplkode)
   agent-browser open GROUP URL   open URL in a new tab in tab group GROUP (each group has its own window);
                                  prints the tab's id
   agent-browser run GROUP [TAB]  run JavaScript from stdin against GROUP's newest tab (or tab id TAB),
@@ -34,8 +35,6 @@ const PROFILE = join(DATA, "profile");
 const SOCKET = join(RUN, "vnc.sock");
 const STATE = join(RUN, "state.json");
 const EXTENSION = join(dirname(realpathSync(fileURLToPath(import.meta.url))), "extension");
-const COLORS = ["blue", "red", "yellow", "green", "pink", "purple", "cyan", "orange"];
-
 const die = (msg) => { console.error(msg); process.exit(1); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const readState = () => { try { return JSON.parse(readFileSync(STATE, "utf8")); } catch { return {}; } };
@@ -105,9 +104,6 @@ async function startBrowser() {
     "--window-position=0,0", `--window-size=${w},${h}`,
     "--no-first-run", "--no-default-browser-check", "--password-store=basic",
     "--hide-crash-restore-bubble",
-    // Chromium saves every tab group. Without restoring the last session, a
-    // restart leaves each open group behind as a closed saved group, and the
-    // next `open` makes another group of the same name next to it.
     "--restore-last-session",
     // Remote debugging makes Chromium report navigator.webdriver = true, which
     // bot checks (Cloudflare Turnstile, Google sign-in) block on.
@@ -161,7 +157,7 @@ async function inExtension(fn, ...args) {
   const reply = await new Promise((resolve) => {
     ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id === 1) resolve(m); };
     ws.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: {
-      expression: `(${fn})(...${JSON.stringify(args)})`, awaitPromise: true, returnByValue: true,
+      expression: `((inventory) => (${fn})(...${JSON.stringify(args)}))(${inventory})`, awaitPromise: true, returnByValue: true,
     } }));
   });
   ws.close();
@@ -175,27 +171,26 @@ async function inExtension(fn, ...args) {
 // tab, so a group's tab can be in front (for screenshots and input) without
 // switching anyone else's, and new windows open behind the one the user sees.
 async function openTab(group, url) {
-  const color = COLORS[[...group].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % COLORS.length];
   const [width, height] = SIZE.split("x").map(Number);
-  return inExtension(async (group, url, color, width, height) => {
-    const [existing] = await chrome.tabGroups.query({ title: group });
-    let tab;
-    if (existing) {
-      tab = await chrome.tabs.create({ url, windowId: existing.windowId, active: true });
-      await chrome.tabs.group({ groupId: existing.id, tabIds: [tab.id] });
-    } else {
-      // A new window always lands on top of the screen, so raise the one that
-      // was in front again.
+  return inExtension(async (group, url, width, height) => navigator.locks.request("agent-windows", async () => {
+    const { groups, panel, marker } = await inventory();
+    const existing = groups.find(g => g.name === group);
+    let windowId = existing?.windowId;
+    if (!existing) {
       const front = await chrome.windows.getLastFocused().catch(() => null);
-      const win = await chrome.windows.create({ url, focused: false, left: 0, top: 0, width, height });
+      const left = panel ? (await chrome.windows.get(panel.windowId)).width : 0;
+      const win = await chrome.windows.create({
+        url: marker + encodeURIComponent(group), focused: false, left, top: 0, width: width - left, height,
+      });
+      windowId = win.id;
       if (front) await chrome.windows.update(front.id, { focused: true });
-      [tab] = win.tabs;
-      const groupId = await chrome.tabs.group({ tabIds: [tab.id], createProperties: { windowId: win.id } });
-      await chrome.tabGroups.update(groupId, { title: group, color });
+      await chrome.tabs.update(win.tabs[0].id, { pinned: true });
     }
-    const target = (await chrome.debugger.getTargets()).find((t) => t.tabId === tab.id);
-    return target.id;
-  }, group, url, color, width, height);
+    const tab = await chrome.tabs.create({ url, windowId, active: true });
+    if (existing?.groupId != null)
+      await chrome.tabs.group({ groupId: existing.groupId, tabIds: [tab.id] });
+    return (await chrome.debugger.getTargets()).find(t => t.tabId === tab.id).id;
+  }), group, url, width, height);
 }
 
 // Brings a tab to the front of its group's window, so Chromium draws it.
@@ -207,42 +202,47 @@ async function frontTab(targetId) {
 }
 
 async function closeGroup(group) {
-  return inExtension(async (group) => {
-    const groups = await chrome.tabGroups.query({ title: group });
-    let closed = 0;
-    for (const g of groups) {
-      const tabs = await chrome.tabs.query({ groupId: g.id });
-      // Closing the browser's last tab would close the browser, so leave a blank one.
-      if ((await chrome.tabs.query({})).length === tabs.length)
-        await chrome.tabs.create({ windowId: g.windowId, active: false });
-      await chrome.tabs.remove(tabs.map((t) => t.id));
-      closed += tabs.length;
-    }
-    return closed;
-  }, group);
+  return inExtension(async group => navigator.locks.request("agent-windows", async () => {
+    const { groups, panel } = await inventory();
+    const matches = groups.filter(g => g.name === group);
+    const ids = matches.flatMap(g => g.tabs.map(t => t.id));
+    const remove = [...ids, ...matches.map(g => g.markerId).filter(Boolean)];
+    if (!remove.length) return 0;
+    if (!(await chrome.tabs.query({})).some(t => !remove.includes(t.id) && t.id !== panel?.id))
+      await chrome.tabs.create({ windowId: matches[0].windowId, active: false });
+    for (const g of matches)
+      if (g.groupId != null && g.tabs.length) await chrome.tabs.ungroup(g.tabs.map(t => t.id));
+    await chrome.tabs.remove(remove);
+    return ids.length;
+  }), group);
 }
 
-// Brings the group's window to the front and expands the group.
-async function showGroup(group) {
-  const found = await inExtension(async (group) => {
-    const [g] = await chrome.tabGroups.query({ title: group });
-    if (!g) return false;
-    await chrome.tabGroups.update(g.id, { collapsed: false });
-    await chrome.windows.update(g.windowId, { focused: true });
-    return true;
-  }, group);
-  if (!found) console.error(`No tab group named ${group}; showing the browser as it is`);
+async function showWindows(group) {
+  const [width, height] = SIZE.split("x").map(Number);
+  const found = await inExtension(async (group, width, height) => {
+    const { groups, panel } = await inventory();
+    const front = await chrome.windows.getLastFocused({ windowTypes: ["normal"] }).catch(() => null);
+    const side = { left: 0, top: 0, width: 240, height };
+    const rail = panel ? await chrome.windows.update(panel.windowId, side)
+      : await chrome.windows.create({ ...side, type: "popup", url: chrome.runtime.getURL("windows.html") });
+    for (const win of await chrome.windows.getAll({ windowTypes: ["normal"] }))
+      await chrome.windows.update(win.id, { left: rail.width, top: 0, width: width - rail.width, height });
+    const g = groups.find(g => g.name === group);
+    if (g?.groupId != null) await chrome.tabGroups.update(g.groupId, { collapsed: false });
+    if (g || front) await chrome.windows.update(g?.windowId ?? front.id, { focused: true });
+    return !!g;
+  }, group, width, height);
+  if (group && !found) console.error(`No window named ${group}; showing the browser as it is`);
 }
 
 async function listTabs() {
   return inExtension(async () => {
-    const tabs = await chrome.tabs.query({});
-    const groups = await chrome.tabGroups.query({});
+    const { groups, ungrouped } = await inventory();
     const ids = new Map((await chrome.debugger.getTargets()).filter((t) => t.tabId).map((t) => [t.tabId, t.id]));
     const tab = (t) => ({ id: ids.get(t.id), title: t.title, url: t.url || t.pendingUrl });
     return {
-      groups: groups.map((g) => ({ name: g.title, tabs: tabs.filter((t) => t.groupId === g.id).map(tab) })),
-      ungrouped: tabs.filter((t) => t.groupId === -1).map(tab),
+      groups: groups.map((g) => ({ name: g.name, tabs: g.tabs.map(tab) })),
+      ungrouped: ungrouped.map(tab),
     };
   });
 }
@@ -317,7 +317,7 @@ switch (cmd) {
     await start();
     // Takes a group, or an agent-browser://GROUP link (the launcher handles those).
     const group = args[0]?.replace(/^agent-browser:\/*/, "").replace(/\/+$/, "");
-    if (group) await showGroup(decodeURIComponent(group));
+    await showWindows(group && decodeURIComponent(group));
     // A fresh window comes to the front; an old one may be hidden behind others.
     spawnSync("pkill", ["-f", `vncviewer .*${SOCKET}`]);
     spawn("vncviewer", ["-RemoteResize=0", SOCKET], { detached: true, stdio: "ignore" }).unref();
@@ -328,7 +328,10 @@ switch (cmd) {
     console.log("Agent browser stopped");
     break;
   case "new-group":
-    // Names agents make up themselves aren't random enough and collide.
+    if (process.env.SIMPLKODE_THREAD_ID) {
+      console.log(createHash("sha256").update(process.env.SIMPLKODE_THREAD_ID).digest("hex").slice(0, 10));
+      break;
+    }
     console.log(Array.from({ length: 4 }, () => "abcdefghijklmnopqrstuvwxyz0123456789"[randomInt(36)]).join(""));
     break;
   case "open":

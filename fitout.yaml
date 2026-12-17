@@ -177,7 +177,7 @@ layers:
     src: artifacts/agent-browser/agent-browser.desktop
     dest: ~/.local/share/applications/agent-browser.desktop
 
-  # agent-browser://GROUP links open the viewer on that tab group. The app
+  # agent-browser://GROUP links open the viewer on that window. The app
   # declares the link type, but GNOME only uses it once it's the default.
   agent-browser-links:
     name: agent-browser:// links

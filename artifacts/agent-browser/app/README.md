@@ -3,15 +3,15 @@
 One Chromium that agents share, running on its own invisible screen, so it
 never opens a window on the desktop. The user opens a window onto it when they
 want to watch or step in, for example to approve a 1Password login or type a
-one-time code. When and how agents should use it is in the `web-browsing` skill
-(`mplb/skills::web-browsing.md`).
+one-time code. When and how agents should use it is in the `browse-web` skill
+(`mplb/skills::browse-web.md`).
 
 ```sh
 agent-browser start            # start the browser if needed; prints its debug port
 agent-browser status           # whether it's running, its port and tab groups
 agent-browser view [GROUP]     # open a window onto it, on GROUP's window if given (the "Agent browser" app does this; agents don't)
 agent-browser stop             # stop the browser and its screen
-agent-browser new-group        # print a new random tab group name for this session
+agent-browser new-group        # print this Simplkode session’s window code (random outside Simplkode)
 agent-browser open GROUP URL   # open URL in a new tab in tab group GROUP; prints the tab's id
 agent-browser run GROUP [TAB]  # run JavaScript from stdin against GROUP's newest tab (or tab id TAB); prints what it returns
 agent-browser screenshot GROUP [TAB] [--out FILE]  # screenshot GROUP's newest tab (or TAB); prints the file's path
@@ -53,19 +53,24 @@ Actions time out after 15 seconds. Playwright's real mouse and keyboard input
   register their browser connection (native messaging) for Chromium's default
   profile only, so `start` links those into this profile; that's how the
   extension reaches the 1Password app.
-- Tab groups aren't part of CDP, so a small extension (`extension/`, loaded on
-  every start) exposes Chrome's tabs and tabGroups APIs; the CLI calls them in
-  its service worker over CDP. Each group gets a color from its name.
-- Closing a group closes its window, but never the browser: if those were the
-  browser's last tabs, a blank tab is left.
-- Chromium saves every tab group, so it starts with `--restore-last-session`:
-  after a restart (or a crash or reboot) the open groups come back as they
-  were. Otherwise each would stay behind as a closed saved group, and the next
-  `open` would make a second group of the same name.
+- GROUP is a window code. Keep using the code in the chat notes. In Simplkode
+  `new-group` derives a stable code from the thread ID. Outside Simplkode
+  save its random output for reuse.
+- A pinned extension tab identifies each window across session restores. Leave
+  it pinned. Selecting it shows the window list. All ordinary ungrouped tabs
+  in that window belong to the session, including manually opened tabs.
+  `close GROUP` removes them and the pinned tab. A blank tab keeps Chromium
+  running when the last session closes.
+- The CLI serializes window creation and cleanup in the extension worker.
+  Existing open Chromium groups remain accessible by name. New sessions
+  create no saved Chromium groups.
+- `view` reserves space on the left of the VNC screen for a window list.
+  Select a code or page title to raise that window. Reopen the viewer to
+  restore the list if closed. Chromium restores open windows on startup.
 - Chromium starts with `--disable-blink-features=AutomationControlled`, so
   pages don't see `navigator.webdriver = true` (which remote debugging would
   otherwise set) and bot checks like Cloudflare Turnstile let it through.
-- Each tab group gets a window of its own, all the size of the screen. Chromium
+- Each session gets its own window. Chromium
   only draws a window's front tab, so `run` and `screenshot` bring their tab to
   the front of its group's window, which switches no one else's tab. Windows
   behind others still draw, and a new window opens behind the one in front, so
