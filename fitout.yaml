@@ -283,6 +283,8 @@ layers:
       kind: rpm
       package: forum-desktop
       github: mp-lb/releases
+      key: https://raw.githubusercontent.com/mp-lb/releases/main/keys/linux-signing-key.asc
+      key-sha256: 700e891b744e0efcf9072f53ee137436b79685936399eb257a7013b27b640a00
       tag: forum-desktop-v*
       asset: forum-linux-x86_64.rpm
       leaves: /opt/Forum /usr/bin/forum-desktop
@@ -297,6 +299,8 @@ layers:
       kind: rpm
       package: simplkode-desktop
       github: mp-lb/releases
+      key: https://raw.githubusercontent.com/mp-lb/releases/main/keys/linux-signing-key.asc
+      key-sha256: 700e891b744e0efcf9072f53ee137436b79685936399eb257a7013b27b640a00
       tag: simplkode-desktop-v*
       asset: simplkode-linux-x86_64.rpm
       leaves: /opt/simplkode /usr/bin/simplkode-desktop
@@ -309,6 +313,8 @@ layers:
       kind: rpm
       package: simplvoice
       github: mp-lb/releases
+      key: https://raw.githubusercontent.com/mp-lb/releases/main/keys/linux-signing-key.asc
+      key-sha256: 700e891b744e0efcf9072f53ee137436b79685936399eb257a7013b27b640a00
       tag: simplvoice-desktop-v*
       asset: simplvoice-linux-x86_64.rpm
 

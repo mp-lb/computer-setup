@@ -55,3 +55,11 @@ cache shared by every VM, so most files are downloaded once. Everything lives in
 changes, run a local build instead: `~/Work/fitout/bin/fitout install -f
 fitout.yaml`. Kinds come from the registry on GitHub;
 `FITOUT_KINDS=~/Work/fitout/kinds` tests local changes to them.
+
+## MAP Lab RPMs
+
+Use Fitout 1.14.0 or later. Forum, Simplkode and Simplvoice verify both the
+GitHub asset checksum and the package signature with a pinned key in a
+temporary keyring. Fitout leaves system trust unchanged. For in-app RPM
+updates, follow [Linux installation and RPM verification](https://mplb.dev/linux.html)
+to decide whether to trust the publisher system-wide.
