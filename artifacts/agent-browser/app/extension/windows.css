@@ -1,10 +1,21 @@
 :root { color-scheme: dark; background: #14171d; color: #f3f5fa; font: 14px system-ui; }
-body { max-width: 420px; margin: auto; padding: 12px; }
-h1 { font-size: 16px; margin: 8px 4px 20px; }
-button { display: block; text-align: left; width: 100%; background: #222730; color: inherit;
-  border: 1px solid transparent; border-radius: 9px; padding: 12px; margin-bottom: 7px; cursor: pointer; }
-button:hover, button:focus-visible { background: #323b48; }
-button.current { border-color: #7dc5ff; background: #20354a; }
-strong { font: 600 15px monospace; }
-small { float: right; color: #a7bed4; }
-span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-top: 6px; color: #c0cbd9; }
+body { max-width: 420px; margin: auto; padding: 10px; }
+header, form { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+header { position: sticky; top: 0; background: #14171d; z-index: 1; padding: 6px 0 14px; }
+h1, h2 { font-size: 15px; margin: 0; }
+button { color: inherit; background: transparent; border: none; padding: 7px; border-radius: 6px; cursor: pointer; }
+button:hover, button:focus-visible { background: #384353; }
+article { position: relative; background: #222730; border: 1px solid transparent; border-radius: 9px; margin-bottom: 8px; }
+.current { border-color: #7dc5ff; background: #20354a; }
+.open { text-align: left; display: block; width: 100%; padding: 12px; }
+.close { position: absolute; right: 4px; top: 4px; font-size: 19px; line-height: 1; color: #c0cbd9; }
+.close:hover, #cleanup, output { color: #ffaca6; }
+strong { color: #98d4ff; font: 600 15px monospace; }
+small { margin-left: 10px; color: #a7bed4; }
+b, span { display: block; margin-top: 6px; }
+b, dialog { overflow-wrap: anywhere; }
+b:empty { display: none; }
+span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #c0cbd9; }
+dialog { max-width: min(300px, 78vw); border: 1px solid #52647a; border-radius: 10px; background: #222730; padding: 13px; }
+dialog::backdrop { background: #080b11ba; }
+[value="close"] { background: #ae3538; }

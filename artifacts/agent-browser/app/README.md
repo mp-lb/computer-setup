@@ -12,7 +12,7 @@ agent-browser status           # whether it's running, its port and tab groups
 agent-browser view [GROUP]     # open a window onto it, on GROUP's window if given (the "Agent browser" app does this; agents don't)
 agent-browser stop             # stop the browser and its screen
 agent-browser new-group        # print this Simplkode session’s window code (random outside Simplkode)
-agent-browser open GROUP URL   # open URL in a new tab in tab group GROUP; prints the tab's id
+agent-browser open GROUP URL "Chat name"  # open URL in a new tab in tab group GROUP; prints the tab's id
 agent-browser run GROUP [TAB]  # run JavaScript from stdin against GROUP's newest tab (or tab id TAB); prints what it returns
 agent-browser screenshot GROUP [TAB] [--out FILE]  # screenshot GROUP's newest tab (or TAB); prints the file's path
 agent-browser close GROUP      # close every tab in tab group GROUP
@@ -54,8 +54,15 @@ Actions time out after 15 seconds. Playwright's real mouse and keyboard input
   profile only, so `start` links those into this profile; that's how the
   extension reaches the 1Password app.
 - GROUP is a window code. Keep using the code in the chat notes. In Simplkode
-  `new-group` derives a stable code from the thread ID. Outside Simplkode
+  `new-group` reserves a stable four-character code for the thread. Outside Simplkode
   save its random output for reuse.
+- Pass the Simplkode chat name as the final argument to `open`. It updates
+  the pinned tab and sidebar label. Omitting it preserves the existing label.
+  Existing longer codes and links still work.
+- The sidebar orders sessions by tab access and window focus. The × closes
+  one entry. Clean up all closes all open tabs, including Other. Both ask
+  first. Closed sessions disappear, but codes stay reserved for reuse.
+  Run `agent-browser refresh` to reload the sidebar after an update.
 - A pinned extension tab identifies each window across session restores. Leave
   it pinned. Selecting it shows the window list. All ordinary ungrouped tabs
   in that window belong to the session, including manually opened tabs.

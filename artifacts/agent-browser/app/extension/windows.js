@@ -1,42 +1,97 @@
-import { inventory } from "./windows.mjs";
+import { inventory, closeSessions, sessions, signature } from "./windows.mjs";
 
 const main = document.querySelector("main");
-if (location.hash) document.title = decodeURIComponent(location.hash.slice(1));
+const dialog = document.querySelector("dialog");
+const cleanup = document.querySelector("#cleanup");
+const message = document.querySelector("output");
+const visited = new Map();
 let selected, previous;
+
+function report(error) {
+  message.textContent = error.message;
+}
+
+function confirmClose(rows, all = false) {
+  message.textContent = "";
+  const count = rows.reduce((n, g) => n + g.tabs.length, 0);
+  dialog.querySelector("h2").textContent = all ? "Close all windows?" : "Close " + (rows[0].label || rows[0].name) + "?";
+  dialog.querySelector("p").textContent =
+    `This closes ${count} ${count === 1 ? "tab" : "tabs"}${all ? " across all sessions, including Other" : ""}. Running work may stop and unsaved changes may be lost. Logins stay saved.`;
+  dialog.querySelector('[value="close"]').textContent = all ? "Close all" : "Close";
+  dialog.returnValue = "";
+  dialog.onclose = () => {
+    if (dialog.returnValue !== "close") return;
+    navigator.locks.request("agent-windows", async () => {
+      const state = await inventory();
+      const live = sessions(state);
+      const signatures = new Set(rows.map(signature));
+      const matches = live.filter(g => signatures.has(signature(g)));
+      if (matches.length !== rows.length || (all && live.length !== rows.length))
+        throw new Error("Tabs changed. Review the list and try again.");
+      await closeSessions(matches, state.panel);
+    }).then(update).catch(report);
+  };
+  dialog.showModal();
+}
+
+function row(g) {
+  const tab = g.tabs.find(t => t.active) || g.tabs.at(-1);
+  const item = document.createElement("article");
+  item.classList.toggle("current", selected === g.windowId);
+  item.innerHTML = '<button class="open"><strong></strong><small></small><b></b><span></span></button><button class="close">×</button>';
+  const open = item.querySelector(".open");
+  open.querySelector("strong").textContent = g.name;
+  open.querySelector("small").textContent = g.tabs.length === 1 ? "1 tab" : g.tabs.length + " tabs";
+  open.querySelector("b").textContent = g.label || "";
+  open.querySelector("span").textContent = open.title = tab?.title || "No open tabs";
+  open.onclick = async () => {
+    try {
+      if (tab) await chrome.tabs.update(tab.id, { active: true });
+      await chrome.windows.update(g.windowId, { focused: true });
+      visit(g.windowId);
+    } catch (error) { report(error); }
+  };
+  const close = item.querySelector(".close");
+  close.title = "Close " + (g.label || g.name);
+  close.setAttribute("aria-label", close.title);
+  close.onclick = () => confirmClose([g]);
+  return item;
+}
+
+function visit(id) {
+  selected = id;
+  visited.set(id, Date.now());
+  update();
+}
+
 async function refresh() {
-  const { groups, ungrouped } = await inventory();
-  for (const t of ungrouped) {
-    if (groups.some(g => g.windowId === t.windowId && g.unmanaged)) continue;
-    groups.push({ name: "Other", unmanaged: true, windowId: t.windowId,
-      tabs: ungrouped.filter(u => u.windowId === t.windowId) });
-  }
-  const front = await chrome.windows.getLastFocused();
-  if (front.type === "normal") selected = front.id;
-  const rows = groups.map(g => {
-    const tab = g.tabs.find(t => t.active) || g.tabs.at(-1);
-    return { name: g.name, id: g.windowId, tab: tab?.id, count: g.tabs.length,
-      title: tab?.title || "No open tabs", current: selected === g.windowId };
-  });
-  const snapshot = JSON.stringify(rows);
+  const rows = sessions(await inventory());
+  const recent = g => Math.max(visited.get(g.windowId) || 0, ...g.tabs.map(t => t.lastAccessed || 0));
+  rows.sort((a, b) => recent(b) - recent(a) || b.windowId - a.windowId);
+  const snapshot = JSON.stringify([selected, rows.map(g => [signature(g), g.name, g.label,
+    g.tabs.map(t => [t.active, t.title])])]);
   if (snapshot === previous) return;
   previous = snapshot;
-  main.replaceChildren(...rows.map(row => {
-    const button = document.createElement("button");
-    button.classList.toggle("current", row.current);
-    button.innerHTML = "<small></small><strong></strong><span></span>";
-    button.querySelector("strong").textContent = row.name;
-    button.querySelector("small").textContent = row.count === 1 ? "1 tab" : row.count + " tabs";
-    button.querySelector("span").textContent = button.title = row.title;
-    button.onclick = async () => {
-      if (row.tab) await chrome.tabs.update(row.tab, { active: true });
-      await chrome.windows.update(row.id, { focused: true });
-    };
-    return button;
-  }));
+  cleanup.disabled = !rows.length;
+  cleanup.onclick = () => confirmClose(rows, true);
+  main.replaceChildren(...rows.map(row));
 }
+
 function update() {
-  if (!document.hidden) refresh().catch(console.error);
+  if (!document.hidden) refresh().catch(report);
 }
+function title() {
+  const [code, label] = location.hash.slice(1).split("&");
+  document.title = decodeURIComponent(label || code) || "Agent windows";
+}
+title();
+window.addEventListener("hashchange", title);
 document.addEventListener("visibilitychange", update);
+chrome.windows.onFocusChanged.addListener(async id => {
+  if (document.hidden || id === chrome.windows.WINDOW_ID_NONE) return;
+  const win = await chrome.windows.get(id).catch(() => null);
+  if (win?.type === "normal") visit(id);
+});
+selected = (await chrome.windows.getLastFocused({ windowTypes: ["normal"] }).catch(() => null))?.id;
 setInterval(update, 1000);
 update();

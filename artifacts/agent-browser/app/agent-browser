@@ -3,7 +3,7 @@
 // See README.md next to this file.
 
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { inventory } from "./extension/windows.mjs";
+import { inventory, closeSessions } from "./extension/windows.mjs";
 import { createHash, randomInt } from "node:crypto";
 import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -16,9 +16,10 @@ const USAGE = `Usage:
   agent-browser status           whether it's running, its port and tab groups
   agent-browser view [GROUP]     open a window to watch or use it, on GROUP's tab if given
                                  (GROUP can be an agent-browser://GROUP link)
+  agent-browser refresh          reload the sidebar after an update
   agent-browser stop             stop the browser and its screen
   agent-browser new-group        print this session’s window code (random outside Simplkode)
-  agent-browser open GROUP URL   open URL in a new tab in tab group GROUP (each group has its own window);
+  agent-browser open GROUP URL [LABEL]   open URL in a new tab in tab group GROUP (each group has its own window);
                                  prints the tab's id
   agent-browser run GROUP [TAB]  run JavaScript from stdin against GROUP's newest tab (or tab id TAB),
                                  with Playwright's page, context and browser in scope; prints what it returns
@@ -157,7 +158,7 @@ async function inExtension(fn, ...args) {
   const reply = await new Promise((resolve) => {
     ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id === 1) resolve(m); };
     ws.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: {
-      expression: `((inventory) => (${fn})(...${JSON.stringify(args)}))(${inventory})`, awaitPromise: true, returnByValue: true,
+      expression: `((inventory, closeSessions) => (${fn})(...${JSON.stringify(args)}))(${inventory}, ${closeSessions})`, awaitPromise: true, returnByValue: true,
     } }));
   });
   ws.close();
@@ -170,17 +171,20 @@ async function inExtension(fn, ...args) {
 // Each tab group has a window of its own. Chromium only draws a window's front
 // tab, so a group's tab can be in front (for screenshots and input) without
 // switching anyone else's, and new windows open behind the one the user sees.
-async function openTab(group, url) {
+async function openTab(group, url, label) {
   const [width, height] = SIZE.split("x").map(Number);
-  return inExtension(async (group, url, width, height) => navigator.locks.request("agent-windows", async () => {
+  return inExtension(async (group, url, label, width, height) => navigator.locks.request("agent-windows", async () => {
     const { groups, panel, marker } = await inventory();
     const existing = groups.find(g => g.name === group);
     let windowId = existing?.windowId;
+    const markerUrl = marker + encodeURIComponent(group) + (label ? "&" + encodeURIComponent(label) : "");
+    if (existing?.markerId && label && existing.label !== label)
+      await chrome.tabs.update(existing.markerId, { url: markerUrl });
     if (!existing) {
       const front = await chrome.windows.getLastFocused().catch(() => null);
       const left = panel ? (await chrome.windows.get(panel.windowId)).width : 0;
       const win = await chrome.windows.create({
-        url: marker + encodeURIComponent(group), focused: false, left, top: 0, width: width - left, height,
+        url: markerUrl, focused: false, left, top: 0, width: width - left, height,
       });
       windowId = win.id;
       if (front) await chrome.windows.update(front.id, { focused: true });
@@ -190,7 +194,7 @@ async function openTab(group, url) {
     if (existing?.groupId != null)
       await chrome.tabs.group({ groupId: existing.groupId, tabIds: [tab.id] });
     return (await chrome.debugger.getTargets()).find(t => t.tabId === tab.id).id;
-  }), group, url, width, height);
+  }), group, url, label, width, height);
 }
 
 // Brings a tab to the front of its group's window, so Chromium draws it.
@@ -205,15 +209,7 @@ async function closeGroup(group) {
   return inExtension(async group => navigator.locks.request("agent-windows", async () => {
     const { groups, panel } = await inventory();
     const matches = groups.filter(g => g.name === group);
-    const ids = matches.flatMap(g => g.tabs.map(t => t.id));
-    const remove = [...ids, ...matches.map(g => g.markerId).filter(Boolean)];
-    if (!remove.length) return 0;
-    if (!(await chrome.tabs.query({})).some(t => !remove.includes(t.id) && t.id !== panel?.id))
-      await chrome.tabs.create({ windowId: matches[0].windowId, active: false });
-    for (const g of matches)
-      if (g.groupId != null && g.tabs.length) await chrome.tabs.ungroup(g.tabs.map(t => t.id));
-    await chrome.tabs.remove(remove);
-    return ids.length;
+    return closeSessions(matches, panel);
   }), group);
 }
 
@@ -241,7 +237,7 @@ async function listTabs() {
     const ids = new Map((await chrome.debugger.getTargets()).filter((t) => t.tabId).map((t) => [t.tabId, t.id]));
     const tab = (t) => ({ id: ids.get(t.id), title: t.title, url: t.url || t.pendingUrl });
     return {
-      groups: groups.map((g) => ({ name: g.name, tabs: g.tabs.map(tab) })),
+      groups: groups.map((g) => ({ name: g.name, ...(g.label && { label: g.label }), tabs: g.tabs.map(tab) })),
       ungrouped: ungrouped.map(tab),
     };
   });
@@ -323,19 +319,40 @@ switch (cmd) {
     spawn("vncviewer", ["-RemoteResize=0", SOCKET], { detached: true, stdio: "ignore" }).unref();
     break;
   }
+  case "refresh":
+    await inExtension(async () => {
+      const { panel } = await inventory();
+      if (panel) await chrome.tabs.reload(panel.id);
+    });
+    break;
   case "stop":
     await stop();
     console.log("Agent browser stopped");
     break;
   case "new-group":
     if (process.env.SIMPLKODE_THREAD_ID) {
-      console.log(createHash("sha256").update(process.env.SIMPLKODE_THREAD_ID).digest("hex").slice(0, 10));
+      // Reserve codes atomically so unrelated chats never share a short hash.
+      const codes = join(DATA, "codes");
+      mkdirSync(codes, { recursive: true, mode: 0o700 });
+      const owner = createHash("sha256").update(process.env.SIMPLKODE_THREAD_ID).digest("hex");
+      for (let i = 0; ; i++) {
+        const hash = createHash("sha256").update(owner + "/" + i).digest().readUInt32BE();
+        const code = (hash % 36 ** 4).toString(36).padStart(4, "0");
+        const file = join(codes, code);
+        try { writeFileSync(file, owner, { flag: "wx", mode: 0o600 }); }
+        catch (e) {
+          if (e.code !== "EEXIST") throw e;
+          if (readFileSync(file, "utf8") !== owner) continue;
+        }
+        console.log(code);
+        break;
+      }
       break;
     }
     console.log(Array.from({ length: 4 }, () => "abcdefghijklmnopqrstuvwxyz0123456789"[randomInt(36)]).join(""));
     break;
   case "open":
-    if (args.length !== 2) die("Usage: agent-browser open GROUP URL");
+    if (args.length < 2 || args.length > 3) die("Usage: agent-browser open GROUP URL [LABEL]");
     await start();
     console.log(await openTab(...args));
     break;
