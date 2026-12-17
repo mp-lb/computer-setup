@@ -187,6 +187,26 @@ layers:
     check: grep -qx 'x-scheme-handler/agent-browser=agent-browser.desktop' ~/.config/mimeapps.list
     down: sed -i '/^x-scheme-handler\/agent-browser=/d' ~/.config/mimeapps.list
 
+  tailscale-package:
+    name: Tailscale package
+    platforms: [linux]
+    kind: package
+    names: tailscale
+
+  # Start the daemon at boot. Each computer signs in separately.
+  tailscale:
+    name: Tailscale
+    platforms: [linux]
+    needs: [tailscale-package]
+    kind: sh
+    root: yes
+    up: sudo systemctl enable --now tailscaled.service
+    check: systemctl is-enabled --quiet tailscaled.service && systemctl is-active --quiet tailscaled.service
+    down: sudo systemctl disable --now tailscaled.service
+    owns:
+      data: [/var/lib/tailscale]
+    finish: Run sudo tailscale up to sign in.
+
   1password-download:
     name: Download 1Password
     kind: user
