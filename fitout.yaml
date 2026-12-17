@@ -306,6 +306,22 @@ layers:
       leaves: /opt/simplkode /usr/bin/simplkode-desktop
       alternatives: simplkode-desktop
 
+  simplweb:
+    name: Simplweb
+    url: https://simplweb.mplb.dev/
+    linux:
+      kind: rpm
+      package: simplweb-desktop
+      github: mp-lb/releases
+      key: https://raw.githubusercontent.com/mp-lb/releases/main/keys/linux-signing-key.asc
+      key-sha256: 700e891b744e0efcf9072f53ee137436b79685936399eb257a7013b27b640a00
+      tag: simplweb-desktop-v*
+      asset: simplweb-linux-x86_64.rpm
+      leaves: /opt/Simplweb /usr/bin/simplweb-desktop
+      alternatives: simplweb-desktop
+    owns:
+      data: [~/.simplweb]
+
   simplvoice:
     name: simplvoice
     url: https://mp-lb.dev/projects/simplvoice
