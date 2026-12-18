@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Our prepping drive's tools: `prep kiwix` serves the offline books, `prep llm`
+# chats with a local AI model, and `prep` alone lists everything. It finds the
+# prepping/ folder on a mounted drive (our storage drive) and hands over to
+# that folder's own `library` script, so the drive stays the source of truth.
+set -euo pipefail
+
+for dir in /run/media/"$USER"/*/prepping /media/"$USER"/*/prepping /Volumes/*/prepping; do
+  if [ -x "$dir/library" ] && [ -d "$dir/zim" ]; then
+    [ $# -gt 0 ] || set -- help
+    LIBRARY_NAME=prep exec "$dir/library" "$@"
+  fi
+done
+echo "prep: no prepping drive found. Plug in the storage drive (it has a prepping/ folder) and try again." >&2
+exit 1
