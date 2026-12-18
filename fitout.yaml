@@ -582,6 +582,11 @@ layers:
     linux: { kind: package, names: libreoffice-writer }
   render: { kind: mise-tool, tool: "github:render-oss/cli[bin=render]@latest" }
   axiom: { kind: mise-tool, tool: "github:axiomhq/cli@latest" }
+  # Select the photo downloader explicitly. The release also ships a separate icloud CLI.
+  icloudpd:
+    kind: mise-tool
+    tool: "github:icloud-photos-downloader/icloud_photos_downloader[asset_pattern=icloudpd-*-linux-amd64,bin=icloudpd]@1.36.2"
+    platforms: [linux]
   overmind: { kind: mise-tool, tool: overmind@latest }
   shellcheck: { kind: mise-tool, tool: shellcheck@latest }
   ripgrep: { kind: mise-tool, tool: ripgrep@latest }
