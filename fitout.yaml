@@ -607,6 +607,14 @@ layers:
     src: artifacts/bash/path.sh
     dest: ~/.bashrc.d/computer-setup-path.sh
     needs: [mise, npm-prefix]
+  # Reads the offline library (Kiwix books on the storage drive, from the
+  # prepping repo) as a website on localhost: the offline-library command in
+  # artifacts/work-bin runs it.
+  kiwix-tools:
+    name: Kiwix tools (kiwix-serve)
+    platforms: [linux]
+    kind: package
+    names: kiwix-tools
   # Our own scripts, such as inspect-repo and inspect-product. ~/Work/_bin links to
   # artifacts/work-bin in this checkout, so a pull updates them; the shells'
   # path files (artifacts/zsh/zshenv, artifacts/bash/path.sh) put it on PATH

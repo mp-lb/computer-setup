@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Serve the offline library (the prepping repo's Kiwix books) at
+# http://localhost:8484. It looks for a prepping/ folder on a mounted drive
+# (our storage drive) and runs that folder's own `library serve`, which uses
+# kiwix-serve (the kiwix-tools layer). Extra arguments, such as --port, are
+# passed on. Ctrl-C stops it, so the drive can be ejected.
+set -euo pipefail
+
+for dir in /run/media/"$USER"/*/prepping /media/"$USER"/*/prepping /Volumes/*/prepping; do
+  if [ -x "$dir/library" ] && [ -d "$dir/zim" ]; then
+    exec "$dir/library" serve "$@"
+  fi
+done
+echo "offline-library: no library found. Plug in the storage drive (it has a prepping/ folder) and try again." >&2
+exit 1
