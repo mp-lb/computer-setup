@@ -353,6 +353,21 @@ layers:
       tag: simplvoice-desktop-v*
       asset: simplvoice-linux-x86_64.rpm
 
+  veracrypt-download:
+    name: Download VeraCrypt
+    kind: user
+    platforms: [linux]
+    msg: Download the x86_64 AppImage from https://veracrypt.io/en/Downloads.html into ~/Downloads and verify its PGP signature
+    check: ls ~/Downloads/VeraCrypt-*-x86_64.AppImage
+
+  veracrypt:
+    name: VeraCrypt
+    url: https://veracrypt.io/en/Downloads.html
+    needs: [veracrypt-download]
+    linux: { kind: appimage, from: "VeraCrypt-*-x86_64.AppImage", name: VeraCrypt }
+    owns:
+      data: [~/.config/VeraCrypt]
+
   comfyui-download:
     name: Download ComfyUI
     kind: user
