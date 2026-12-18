@@ -30,6 +30,12 @@ On Linux, Tailscale starts at boot. Setup skips its prompt if Tailscale is
 already running and signed in. Other logins (`aws sso login`, `gcloud auth
 login`, Codex) are yours to run.
 
+To accept SSH connections over Tailscale, select **Allow incoming Tailscale
+SSH** or run `fitout install -f fitout.yaml --only tailscale-ssh`. This uses
+the built-in Tailscale SSH server and leaves OpenSSH and firewall settings
+alone. Review the [tailnet policy](https://login.tailscale.com/admin/acls)
+for who can reach port 22 and which local accounts they can use.
+
 ## Tests
 
 `tests/vm/` runs the whole setup on a fresh Fedora Workstation VM, so changes

@@ -733,6 +733,19 @@ layers:
     check: >-
       tailscale status --json | python3 -c 'import json, sys; sys.exit(json.load(sys.stdin)["BackendState"] != "Running")'
 
+  # Opt in per computer. The tailnet policy controls SSH access.
+  tailscale-ssh:
+    name: Allow incoming Tailscale SSH
+    platforms: [linux]
+    needs: [tailscale-login]
+    default: false
+    kind: sh
+    root: yes
+    up: sudo tailscale set --ssh
+    check: >-
+      tailscale debug prefs | python3 -c 'import json, sys; sys.exit(json.load(sys.stdin)["RunSSH"] is not True)'
+    down: sudo tailscale set --ssh=false
+
   forum-login:
     name: Log in to Forum (for its skills)
     kind: user
