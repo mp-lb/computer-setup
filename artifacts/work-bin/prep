@@ -1,15 +1,82 @@
 #!/usr/bin/env bash
-# Our prepping drive's tools: `prep kiwix` serves the offline books, `prep llm`
-# chats with a local AI model, and `prep` alone lists everything. It finds the
-# archive/kiwix folder on a mounted drive (our storage drive) and hands over to
-# that folder's own `library` script, so the drive stays the source of truth.
+# Our prepping tools: `prep kiwix` serves the offline books, `prep llm` chats
+# with a local AI model. It hands over to the `library` script in the Kiwix
+# folder (from the prepping repo). It looks for its folders on any plugged-in
+# drive, then where you said last time, then asks (and remembers).
 set -euo pipefail
 
-for dir in /run/media/"$USER"/*/archive/kiwix /media/"$USER"/*/archive/kiwix /Volumes/*/archive/kiwix; do
-  if [ -x "$dir/library" ] && [ -d "$dir/zim" ]; then
-    [ $# -gt 0 ] || set -- help
-    LIBRARY_NAME=prep exec "$dir/library" "$@"
+CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}/prep
+
+usage() {
+  cat <<'EOF'
+Usage: prep <command> [options]
+
+  prep kiwix                  Read the offline library at http://localhost:8484
+  prep llm                    Chat with a local AI model at http://localhost:8485
+  prep llm --model "<name>"   Pick the model, by part of its name
+  prep status                 What's downloaded
+  prep download               Download or update the books and models
+
+Also: export, prune, background. Options: --port, --rate, --backend.
+
+The folders default to archive/kiwix and aimodels on a plugged-in drive. If one
+isn't there, prep asks where it is and remembers. To skip the question, set
+PREP_KIWIX or PREP_MODELS.
+EOF
+}
+
+die() { echo "prep: $*" >&2; exit 1; }
+
+is_kiwix() { [ -x "$1/library" ] && [ -d "$1/zim" ]; }
+is_models() { local f; for f in "$1"/*/*.gguf; do [ -f "$f" ] && return 0; done; return 1; }
+
+# find_folder <kiwix|models> <default place on a drive> <PREP_ value>
+# Prints the folder, or fails if it isn't in any known place.
+find_folder() {
+  local kind=$1 place=$2 dir
+  if [ -n "$3" ]; then
+    "is_$kind" "$3" || die "no $kind folder at $3"
+    echo "$3"; return
   fi
-done
-echo "prep: no prepping drive found. Plug in the storage drive (it has an archive/kiwix folder) and try again." >&2
-exit 1
+  for dir in /run/media/"${USER:-}"/*/"$place" /media/"${USER:-}"/*/"$place" /Volumes/*/"$place" "$(cat "$CONFIG/$kind" 2>/dev/null || true)"; do
+    if [ -n "$dir" ] && "is_$kind" "$dir"; then echo "$dir"; return; fi
+  done
+  return 1
+}
+
+# ask_folder <kind> <default place> <what it is> <what it should hold>
+# Takes the folder itself or the drive it's on, and remembers it.
+ask_folder() {
+  local kind=$1 place=$2 answer dir
+  [ -t 0 ] || die "can't find the $3. Plug in its drive, or set PREP_$(echo "$kind" | tr '[:lower:]' '[:upper:]')"
+  echo "Can't find the $3 ($place on a plugged-in drive)." >&2
+  while true; do
+    read -r -e -p "Where is it? (Enter to cancel) " answer || answer=
+    [ -n "$answer" ] || die "cancelled"
+    # Paths dragged into a terminal come quoted.
+    answer=${answer#[\'\"]}; answer=${answer%[\'\" ]}; answer=${answer%[\'\"]}
+    case $answer in "~") answer=$HOME ;; "~/"*) answer=$HOME/${answer#??} ;; esac
+    for dir in "$answer" "$answer/$place"; do
+      if "is_$kind" "$dir"; then
+        dir=$(cd "$dir" && pwd)
+        mkdir -p "$CONFIG"; echo "$dir" > "$CONFIG/$kind"
+        echo "$dir"; return
+      fi
+    done
+    echo "That doesn't look right: it should hold $4." >&2
+  done
+}
+
+case ${1:-help} in help|-h|--help) usage; exit 0 ;; esac
+
+kiwix=$(find_folder kiwix archive/kiwix "${PREP_KIWIX:-}") ||
+  { [ -z "${PREP_KIWIX:-}" ] || exit 1
+    kiwix=$(ask_folder kiwix archive/kiwix "Kiwix folder" "the library script and a zim folder"); }
+
+# Only llm needs the models to be there already.
+models=$(find_folder models aimodels "${PREP_MODELS:-}") ||
+  { [ -z "${PREP_MODELS:-}" ] || exit 1
+    [ "$1" != llm ] || models=$(ask_folder models aimodels "AI models folder" "a folder per model with .gguf files in it"); }
+
+[ -z "$models" ] || export LIBRARY_MODELS=$models
+LIBRARY_NAME=prep exec "$kiwix/library" "$@"
