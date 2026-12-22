@@ -452,6 +452,30 @@ layers:
     needs: [openvpn]
     profile: artifacts/sg-aes-128-cbc-udp-dns.ovpn
 
+  pia-thailand:
+    name: Private Internet Access (Thailand)
+    kind: pia
+    needs: [openvpn]
+    profile: artifacts/PIA - Thailand.ovpn
+
+  pia-new-zealand:
+    name: Private Internet Access (New Zealand)
+    kind: pia
+    needs: [openvpn]
+    profile: artifacts/PIA - New Zealand.ovpn
+
+  pia-australia:
+    name: Private Internet Access (Australia - Sydney)
+    kind: pia
+    needs: [openvpn]
+    profile: artifacts/PIA - Australia - Sydney.ovpn
+
+  pia-united-states:
+    name: Private Internet Access (United States - West)
+    kind: pia
+    needs: [openvpn]
+    profile: artifacts/PIA - United States - West.ovpn
+
   appearance:
     kind: gsettings
     schema: org.gnome.desktop.interface

@@ -36,8 +36,15 @@ the built-in Tailscale SSH server and leaves OpenSSH and firewall settings
 alone. Review the [tailnet policy](https://login.tailscale.com/admin/acls)
 for who can reach port 22 and which local accounts they can use.
 
-Run `fitout install -f fitout.yaml --only pia-singapore` to add the Singapore
-VPN to GNOME. In Settings → Network → VPN, open the profile’s Identity tab,
+To add Singapore, Thailand, New Zealand, Australia (Sydney) and United States
+(West) to GNOME, run
+
+```bash
+fitout install -f fitout.yaml --only pia-singapore,pia-thailand,pia-new-zealand,pia-australia,pia-united-states
+```
+
+For one location, use its layer ID, such as `--only pia-singapore`.
+In Settings → Network → VPN, open each new profile’s Identity tab,
 enter your PIA username and password and save the password for your user.
 Connect manually when needed. Fitout leaves an existing matching profile
 and its login in place, including on uninstall.
