@@ -450,7 +450,7 @@ layers:
     name: Private Internet Access (Singapore)
     kind: pia
     needs: [openvpn]
-    profile: artifacts/sg-aes-128-cbc-udp-dns.ovpn
+    profile: artifacts/PIA - Singapore.ovpn
 
   pia-thailand:
     name: Private Internet Access (Thailand)
