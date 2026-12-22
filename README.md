@@ -17,7 +17,7 @@ bin/prove docker keyd      # round-trip steps one at a time and save the diffs
 | Part | What |
 |---|---|
 | `fitout.yaml` | Every layer: apps (Flatpak, rpm, AppImage), mise runtimes and CLIs, npm CLIs, cloud CLIs, coding agents with skills and plugins, Docker, zsh, GNOME settings, wallpaper, dock pins, the Firefox policy, git over SSH |
-| `kinds/` | Recipes specific to this setup: `docker`, `github-ssh`, `zsh`, `gnome-apps`, `system-tuning`, `keyd`, `claude-code`, `global-instructions`, `fonts`, `blender-mcp`, `blender-extension`, `comfyui-node`, `comfyui-models`. Generic kinds (package, file, gsettings, mise, npm, rpm, ...) come from Fitout's kind registry |
+| `kinds/` | Recipes specific to this setup: `pia`, `docker`, `github-ssh`, `zsh`, `gnome-apps`, `system-tuning`, `keyd`, `claude-code`, `global-instructions`, `fonts`, `blender-mcp`, `blender-extension`, `comfyui-node`, `comfyui-models`. Generic kinds (package, file, gsettings, mise, npm, rpm, ...) come from Fitout's kind registry |
 | `artifacts/` | Files layers copy or read: wallpaper, AWS profiles, Firefox policy, zsh config, the GNOME app allowlist, agent-browser |
 | `artifacts/work-bin/` | Our own scripts, on PATH as `~/Work/_bin` (a link to this folder). `inspect-repo <slug>` prints a repo's details, Simplkode entry, product manifest and Forum folder as YAML; `inspect-product <slug>` prints a product's manifest and the same for each of its repos |
 | `bin/snapshot` | Machine state in the places setups usually change (packages, `/etc`, services, GNOME settings, home's app folders) |
@@ -35,6 +35,12 @@ SSH** or run `fitout install -f fitout.yaml --only tailscale-ssh`. This uses
 the built-in Tailscale SSH server and leaves OpenSSH and firewall settings
 alone. Review the [tailnet policy](https://login.tailscale.com/admin/acls)
 for who can reach port 22 and which local accounts they can use.
+
+Run `fitout install -f fitout.yaml --only pia-singapore` to add the Singapore
+VPN to GNOME. In Settings → Network → VPN, open the profile’s Identity tab,
+enter your PIA username and password and save the password for your user.
+Connect manually when needed. Fitout leaves an existing matching profile
+and its login in place, including on uninstall.
 
 ## Tests
 

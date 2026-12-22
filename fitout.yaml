@@ -6,6 +6,7 @@
 # Recipes specific to this setup. Generic kinds (package, file, gsettings,
 # mise, npm, rpm, ...) come from Fitout's kind registry.
 kinds:
+  pia: ./kinds/pia # Private Internet Access through NetworkManager
   github-ssh: ./kinds/github-ssh # SSH key, GitHub host keys, git over SSH
   docker: ./kinds/docker       # Docker from Fedora's repos
   zsh: ./kinds/zsh             # zsh, Oh My Zsh and artifacts/zsh
@@ -438,6 +439,18 @@ layers:
     name: Remove Fedora apps not on artifacts/gnome-apps/allowlist.txt
     kind: gnome-apps
     allowlist: artifacts/gnome-apps/allowlist.txt
+
+  openvpn:
+    name: OpenVPN support in GNOME
+    kind: package
+    names: openvpn NetworkManager-openvpn NetworkManager-openvpn-gnome
+    platforms: [linux]
+
+  pia-singapore:
+    name: Private Internet Access (Singapore)
+    kind: pia
+    needs: [openvpn]
+    profile: artifacts/sg-aes-128-cbc-udp-dns.ovpn
 
   appearance:
     kind: gsettings

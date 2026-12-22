@@ -1,0 +1,5 @@
+# PIA password profile with an inline public CA certificate.
+params:
+  profile: { required: true } # .ovpn path relative to the manifest
+requires: [nmcli]
+platforms: [linux]
