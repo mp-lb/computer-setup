@@ -19,7 +19,7 @@ Usage: prep <command> [options]
 
 Also: export, prune, background. Options: --port, --rate, --backend.
 
-The folders default to archive/kiwix and aimodels on a plugged-in drive. If one
+The folders default to archive/kiwix and archive/aimodels on a plugged-in drive. If one
 isn't there, prep asks where it is and remembers. To skip the question, set
 PREP_KIWIX or PREP_MODELS.
 EOF
@@ -74,9 +74,9 @@ kiwix=$(find_folder kiwix archive/kiwix "${PREP_KIWIX:-}") ||
     kiwix=$(ask_folder kiwix archive/kiwix "Kiwix folder" "the library script and a zim folder"); }
 
 # Only llm needs the models to be there already.
-models=$(find_folder models aimodels "${PREP_MODELS:-}") ||
+models=$(find_folder models archive/aimodels "${PREP_MODELS:-}") ||
   { [ -z "${PREP_MODELS:-}" ] || exit 1
-    [ "$1" != llm ] || models=$(ask_folder models aimodels "AI models folder" "a folder per model with .gguf files in it"); }
+    [ "$1" != llm ] || models=$(ask_folder models archive/aimodels "AI models folder" "a folder per model with .gguf files in it"); }
 
 [ -z "$models" ] || export LIBRARY_MODELS=$models
 LIBRARY_NAME=prep exec "$kiwix/library" "$@"
