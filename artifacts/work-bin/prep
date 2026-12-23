@@ -13,11 +13,23 @@ Usage: prep <command> [options]
 
   prep kiwix                  Read the offline library at http://localhost:8484
   prep llm                    Chat with a local AI model at http://localhost:8485
-  prep llm --model "<name>"   Pick the model, by part of its name
   prep status                 What's downloaded
   prep download               Download or update the books and models
 
-Also: export, prune, background. Options: --port, --rate, --backend.
+Settings for llm (it prints them all when it starts):
+  --model <name>          part of the model's name (default: the first one)
+  --thinking on|off       think before answering, much slower (default: off)
+  --context <tokens>      how much of the chat it remembers (default: 32768)
+  --memory <limit>|none   most memory it may use, such as 40G (default: 75%)
+  --cpu <share>           most of the processor it may use (default: 50%)
+  --load read|mmap        read: load it all up front, fast from a USB drive;
+                          mmap: for models bigger than --memory (default: read)
+  --images on|off         let it read pictures (default: on)
+  --network on|off        let other devices on this network use it (default: on)
+  --backend cuda|vulkan|cpu   (default: the best that works here)
+  -- <llama.cpp options>  passed straight to llama-server
+
+Also: export, prune, background, and --port, --rate. More: prep help --all.
 
 The folders default to archive/kiwix and archive/aimodels on a plugged-in drive. If one
 isn't there, prep asks where it is and remembers. To skip the question, set
@@ -67,7 +79,9 @@ ask_folder() {
   done
 }
 
-case ${1:-help} in help|-h|--help) usage; exit 0 ;; esac
+case ${1:-help} in
+  help|-h|--help) [ "${2:-}" = --all ] || { usage; exit 0; }; set -- help ;;
+esac
 
 kiwix=$(find_folder kiwix archive/kiwix "${PREP_KIWIX:-}") ||
   { [ -z "${PREP_KIWIX:-}" ] || exit 1
