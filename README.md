@@ -6,13 +6,23 @@ vanilla Fedora; Fitout's [spec](https://github.com/mp-lb/fitout/blob/main/docs/s
 has the rules ("The layer contract", "What down removes").
 
 ```bash
-./setup.sh                 # everything: installs Fitout, asks once, runs unattended
+./setup.sh                 # install Fitout and choose what to set up
 ./setup.sh --dry-run       # the plan only
 fitout uninstall -f fitout.yaml --only forum
 fitout status -f fitout.yaml
 bin/snapshot <name>        # record machine state, to diff before and after
 bin/prove docker keyd      # round-trip steps one at a time and save the diffs
 ```
+
+Download only the apps you want into `~/Downloads`. You can do this ahead
+of time or let Fitout prompt you for missing files after you choose apps.
+Deselect any apps you want to skip. Fitout remembers your choices.
+
+- [1Password](https://1password.com/downloads/linux) and [Sublime Text](https://www.sublimetext.com/download) use Fedora RPMs.
+- [VeraCrypt](https://veracrypt.io/en/Downloads.html) and [ComfyUI](https://www.comfy.org/download) use Linux AppImages. Verify VeraCrypt’s PGP signature.
+- [Unreal Engine](https://www.unrealengine.com/en-US/linux) is off by default.
+  Sign in to Epic and download `Linux_Unreal_Engine_5.9.0.zip` if you select it.
+  Allow about 123 GiB for the ZIP and extracted editor together.
 
 | Part | What |
 |---|---|

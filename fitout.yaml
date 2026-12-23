@@ -378,6 +378,7 @@ layers:
     check: test -f ~/Downloads/Linux_Unreal_Engine_5.9.0.zip
 
   unreal-engine:
+    default: false # The download and extracted editor together need over 120 GiB.
     name: Unreal Engine 5.9.0
     platforms: [linux]
     needs: [unreal-engine-download]
