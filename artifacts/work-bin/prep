@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Our prepping tools: `prep kiwix` serves the offline books, `prep llm` chats
-# with a local AI model. It hands over to the `library` script in the Kiwix
+# Our prepping tools: `prep ask` answers questions from the offline books,
+# `prep kiwix` serves the books, `prep llm` chats with a local AI model. It hands over to the `library` script in the Kiwix
 # folder (from the prepping repo). It looks for its folders on any plugged-in
 # drive, then where you said last time, then asks (and remembers).
 set -euo pipefail
@@ -11,12 +11,14 @@ usage() {
   cat <<'EOF'
 Usage: prep <command> [options]
 
+  prep ask                    Ask questions at http://localhost:8486: the AI
+                              looks them up in the library and answers from it
   prep kiwix                  Read the offline library at http://localhost:8484
   prep llm                    Chat with a local AI model at http://localhost:8485
   prep status                 What's downloaded
   prep download               Download or update the books and models
 
-Settings for llm (it prints them all when it starts):
+Settings for ask and llm (they print them all when they start):
   --model <name>          part of the model's name (default: the first one)
   --thinking on|off       think before answering, much slower (default: off)
   --context <tokens>      how much of the chat it remembers (default: 32768)
@@ -87,10 +89,12 @@ kiwix=$(find_folder kiwix archive/kiwix "${PREP_KIWIX:-}") ||
   { [ -z "${PREP_KIWIX:-}" ] || exit 1
     kiwix=$(ask_folder kiwix archive/kiwix "Kiwix folder" "the library script and a zim folder"); }
 
-# Only llm needs the models to be there already.
+# Only ask and llm need the models to be there already.
 models=$(find_folder models archive/aimodels "${PREP_MODELS:-}") ||
   { [ -z "${PREP_MODELS:-}" ] || exit 1
-    [ "$1" != llm ] || models=$(ask_folder models archive/aimodels "AI models folder" "a folder per model with .gguf files in it"); }
+    if [ "$1" = llm ] || [ "$1" = ask ]; then
+      models=$(ask_folder models archive/aimodels "AI models folder" "a folder per model with .gguf files in it")
+    fi; }
 
 [ -z "$models" ] || export LIBRARY_MODELS=$models
 LIBRARY_NAME=prep exec "$kiwix/library" "$@"
