@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Mounts this computer's own drives and shows what's mounted. The drives are
+# the /mnt/* entries in /etc/fstab, which the layers each computer chose add
+# (storage-drive, storage-private), so it does nothing on a computer without
+# them. Use it after plugging a drive in: at start-up they mount by themselves.
+set -euo pipefail
+
+case ${1:-} in
+  "") ;;
+  -h|--help|help) sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'; exit ;;
+  *) echo "Usage: mounts" >&2; exit 2 ;;
+esac
+
+entries=$(awk '!/^#/ && $2 ~ "^/mnt/" { print $2, $4 }' /etc/fstab)
+[ -n "$entries" ] || { echo "No drives set up on this computer."; exit; }
+points=$(echo "$entries" | cut -d' ' -f1)
+
+# A drive you may mount yourself (users) mounts as you; the others, such as
+# an encrypted volume, need systemd to unlock them first, as root.
+while read -r m opts; do
+  mountpoint -q "$m" && continue
+  case ",$opts," in
+    *,users,*|*,user,*) mount "$m" 2>/dev/null || true ;;
+    *) sudo systemctl start "$(systemd-escape -p --suffix=mount "$m")" 2>/dev/null || true ;;
+  esac
+done <<< "$entries"
+
+for m in $points; do
+  if mountpoint -q "$m"; then
+    printf '  %-14s %s\n' "$m" "mounted ($(df -h --output=avail "$m" | tail -1 | tr -d ' ') free)"
+  else
+    printf '  %-14s %s\n' "$m" "not mounted (is the drive plugged in?)"
+  fi
+done
