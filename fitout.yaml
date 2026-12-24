@@ -729,6 +729,7 @@ layers:
   storage-drive:
     name: Storage drive mounted once, at /mnt/storage
     platforms: [linux]
+    default: false
     kind: sh
     root: yes
     up: |
@@ -752,6 +753,48 @@ layers:
       sudo systemctl daemon-reload
       sudo udevadm control --reload
       sudo udevadm trigger --subsystem-match=block
+  # The encrypted (LUKS) volume on the storage drive, enc/private.img,
+  # unlocked at start-up with its password from a root-only file on the
+  # (encrypted) system disk, and mounted at /mnt/private.
+  storage-private-key:
+    name: Password for the storage drive's private volume
+    platforms: [linux]
+    kind: user
+    msg: >-
+      Save the password of enc/private.img on the storage drive, readable by
+      root only: run `sudo install -d -m 755 /etc/cryptsetup-keys.d && sudo
+      install -m 400 /dev/stdin /etc/cryptsetup-keys.d/storage-private.key`,
+      type the password with no Enter after it, then press Ctrl-D twice.
+    check: '[ -e /etc/cryptsetup-keys.d/storage-private.key ]'
+    undo: sudo rm /etc/cryptsetup-keys.d/storage-private.key
+  storage-private:
+    name: Private volume on the storage drive, at /mnt/private
+    platforms: [linux]
+    default: false
+    needs: [storage-drive, storage-private-key]
+    kind: sh
+    root: yes
+    up: |
+      sudo mkdir -p /mnt/private
+      grep -q '^storage-private ' /etc/crypttab 2>/dev/null ||
+        echo 'storage-private /mnt/storage/enc/private.img /etc/cryptsetup-keys.d/storage-private.key luks,nofail' |
+        sudo tee -a /etc/crypttab >/dev/null
+      grep -q '^# private volume (computer-setup)$' /etc/fstab || printf '%s\n' \
+        '# private volume (computer-setup)' \
+        '/dev/mapper/storage-private /mnt/private ext4 nofail,x-gvfs-show,x-gvfs-name=private 0 0' \
+        | sudo tee -a /etc/fstab >/dev/null
+      sudo systemctl daemon-reload
+      sudo systemctl start mnt-private.mount
+    check: >-
+      grep -q '^storage-private ' /etc/crypttab 2>/dev/null &&
+      grep -q '^# private volume (computer-setup)$' /etc/fstab
+    down: |
+      sudo umount /mnt/private 2>/dev/null || true
+      sudo systemctl stop systemd-cryptsetup@storage\\x2dprivate.service 2>/dev/null || true
+      sudo sed -i '/^storage-private /d' /etc/crypttab
+      sudo sed -i '/^# private volume (computer-setup)$/,+1d' /etc/fstab
+      sudo rmdir /mnt/private 2>/dev/null || true
+      sudo systemctl daemon-reload
   # Our own scripts, such as inspect-repo and inspect-product. ~/Work/_bin links to
   # artifacts/work-bin in this checkout, so a pull updates them; the shells'
   # path files (artifacts/zsh/zshenv, artifacts/bash/path.sh) put it on PATH
