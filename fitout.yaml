@@ -720,6 +720,38 @@ layers:
     platforms: [linux]
     kind: package
     names: kiwix-tools
+  # The storage drive (the offline library and AI models) is one btrfs
+  # filesystem on two disks. Left to itself the desktop shows each disk, and
+  # clicking the second mounts the filesystem again under a new name
+  # (storage1, storage2…). So: one fixed mount point from fstab, which any
+  # user can mount and eject (users; exec for llama.cpp on the drive), and
+  # the second disk hidden from the desktop. nofail: boots fine without it.
+  storage-drive:
+    name: Storage drive mounted once, at /mnt/storage
+    platforms: [linux]
+    kind: sh
+    root: yes
+    up: |
+      sudo mkdir -p /mnt/storage
+      grep -q '^# storage drive (computer-setup)$' /etc/fstab || printf '%s\n' \
+        '# storage drive (computer-setup)' \
+        'UUID=63fc35c0-63ab-43ee-9d63-ff213814014d /mnt/storage btrfs nofail,users,exec,x-systemd.device-timeout=10s,x-gvfs-show,x-gvfs-name=storage 0 0' \
+        | sudo tee -a /etc/fstab >/dev/null
+      echo 'ENV{ID_FS_UUID_SUB}=="ed11d8c3-22d2-44c0-827d-a820b59fafe9", ENV{UDISKS_IGNORE}="1"' \
+        | sudo tee /etc/udev/rules.d/99-storage-drive.rules >/dev/null
+      sudo systemctl daemon-reload
+      sudo udevadm control --reload
+      sudo udevadm trigger --subsystem-match=block
+    check: >-
+      grep -q '^# storage drive (computer-setup)$' /etc/fstab &&
+      [ -f /etc/udev/rules.d/99-storage-drive.rules ] && [ -d /mnt/storage ]
+    down: |
+      sudo sed -i '/^# storage drive (computer-setup)$/,+1d' /etc/fstab
+      sudo rm -f /etc/udev/rules.d/99-storage-drive.rules
+      sudo rmdir /mnt/storage 2>/dev/null || true
+      sudo systemctl daemon-reload
+      sudo udevadm control --reload
+      sudo udevadm trigger --subsystem-match=block
   # Our own scripts, such as inspect-repo and inspect-product. ~/Work/_bin links to
   # artifacts/work-bin in this checkout, so a pull updates them; the shells'
   # path files (artifacts/zsh/zshenv, artifacts/bash/path.sh) put it on PATH

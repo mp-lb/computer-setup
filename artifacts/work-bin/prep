@@ -54,7 +54,7 @@ find_folder() {
     "is_$kind" "$3" || die "no $kind folder at $3"
     echo "$3"; return
   fi
-  for dir in /run/media/"${USER:-}"/*/"$place" /media/"${USER:-}"/*/"$place" /Volumes/*/"$place" "$(cat "$CONFIG/$kind" 2>/dev/null || true)"; do
+  for dir in /mnt/*/"$place" /run/media/"${USER:-}"/*/"$place" /media/"${USER:-}"/*/"$place" /Volumes/*/"$place" "$(cat "$CONFIG/$kind" 2>/dev/null || true)"; do
     if [ -n "$dir" ] && "is_$kind" "$dir"; then echo "$dir"; return; fi
   done
   return 1
