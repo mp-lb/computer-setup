@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Our prepping tools: `prep ask` answers questions from the offline books,
-# `prep kiwix` serves the books, `prep llm` chats with a local AI model. It hands over to the `library` script in the Kiwix
+# Our prepping tools: `prep llm` chats with a local AI model that looks things
+# up in the offline books, and `prep kiwix` serves the books. It hands over to the `library` script in the Kiwix
 # folder (from the prepping repo). It looks for its folders on any plugged-in
 # drive, then where you said last time, then asks (and remembers).
 set -euo pipefail
@@ -11,14 +11,13 @@ usage() {
   cat <<'EOF'
 Usage: prep <command> [options]
 
-  prep ask                    Ask questions at http://localhost:8486: the AI
-                              looks them up in the library and answers from it
+  prep llm                    Chat with a local AI model at http://localhost:8485;
+                              it looks things up in the library first
   prep kiwix                  Read the offline library at http://localhost:8484
-  prep llm                    Chat with a local AI model at http://localhost:8485
   prep status                 What's downloaded
   prep download               Download or update the books and models
 
-Settings for ask and llm (they print them all when they start):
+Settings for llm (it prints them all when it starts):
   --model <name>          part of the model's name (default: the first one)
   --thinking on|off       think before answering, much slower (default: off)
   --context <tokens>      how much of the chat it remembers (default: 32768)
@@ -27,6 +26,7 @@ Settings for ask and llm (they print them all when they start):
   --load read|mmap        read: load it all up front, fast from a USB drive;
                           mmap: for models bigger than --memory (default: read)
   --images on|off         let it read pictures (default: on)
+  --library on|off        let it search and read the books (default: on)
   --network on|off        let other devices on this network use it (default: on)
   --backend cuda|vulkan|cpu   (default: the best that works here)
   -- <llama.cpp options>  passed straight to llama-server
@@ -89,10 +89,10 @@ kiwix=$(find_folder kiwix archive/kiwix "${PREP_KIWIX:-}") ||
   { [ -z "${PREP_KIWIX:-}" ] || exit 1
     kiwix=$(ask_folder kiwix archive/kiwix "Kiwix folder" "the library script and a zim folder"); }
 
-# Only ask and llm need the models to be there already.
+# Only llm needs the models to be there already.
 models=$(find_folder models archive/aimodels "${PREP_MODELS:-}") ||
   { [ -z "${PREP_MODELS:-}" ] || exit 1
-    if [ "$1" = llm ] || [ "$1" = ask ]; then
+    if [ "$1" = llm ]; then
       models=$(ask_folder models archive/aimodels "AI models folder" "a folder per model with .gguf files in it")
     fi; }
 
