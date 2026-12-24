@@ -28,6 +28,8 @@ Settings for llm (it prints them all when it starts):
   --images on|off         let it read pictures (default: on)
   --library on|off        let it search and read the books (default: on)
   --network on|off        let other devices on this network use it (default: on)
+  --gpu-spare SIZE        graphics memory to leave free; raise it if it crashes
+                          with "out of memory" (default: 2G)
   --backend cuda|vulkan|cpu   (default: the best that works here)
   -- <llama.cpp options>  passed straight to llama-server
 
