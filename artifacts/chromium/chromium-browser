@@ -1,0 +1,8 @@
+#!/bin/sh
+# Keep automation profiles and explicit backend choices under caller control.
+for arg do
+    case "$arg" in
+        --user-data-dir|--user-data-dir=*|--use-angle=*) exec /usr/bin/chromium-browser "$@" ;;
+    esac
+done
+exec /usr/bin/chromium-browser --use-angle=vulkan "$@"

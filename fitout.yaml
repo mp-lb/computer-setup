@@ -129,7 +129,7 @@ layers:
     url: https://www.chromium.org/getting-involved/download-chromium/
     linux: { kind: package, names: chromium }
 
-  # For every Chromium profile (the user's and agent-browser's): the 1Password
+  # For every Chromium profile: the 1Password
   # extension, pinned, and Chromium's own password manager off (1Password does
   # that). Takes effect when Chromium restarts.
   chromium-policies:
@@ -139,54 +139,24 @@ layers:
     dest: /etc/chromium/policies/managed/policies.json
     finish: Restart Chromium, then check chrome://policy.
 
-  # agent-browser: one Chromium agents share, on an invisible screen, that the
-  # user opens a window onto to watch or step in, and only when they choose
-  # (artifacts/agent-browser/app/README.md).
-  # TigerVNC gives it the screen (Xvnc) and the window (vncviewer).
-  agent-browser-deps:
-    name: TigerVNC (agent-browser's screen and viewer)
-    url: https://tigervnc.org/
-    linux: { kind: package, names: tigervnc-server-minimal tigervnc }
-
-  # Runs on Node; agents sign in through the 1Password extension (the policy)
-  # and the 1Password app it unlocks through.
-  agent-browser-app:
-    name: agent-browser
+  # ANGLE on Vulkan lets WebGPU find the NVIDIA adapter on Fedora Wayland.
+  chromium-command:
     kind: file
-    needs: [chromium, chromium-policies, agent-browser-deps, node, 1password]
-    src: artifacts/agent-browser/app
-    dest: ~/.local/lib/agent-browser
-    owns:
-      data: [~/.local/share/agent-browser]
+    platforms: [linux]
+    needs: [chromium]
+    src: artifacts/chromium/chromium-browser
+    dest: ~/.local/bin/chromium-browser
 
-  # Playwright's library without its own browsers: `agent-browser run` and
-  # `screenshot` drive the agent browser's tabs with it.
-  agent-browser-playwright: { kind: npm, package: playwright-core, needs: [npm-prefix] }
-
-  agent-browser:
-    name: agent-browser command
+  # Keep Fedora's desktop ID, translations and normal and private window actions.
+  chromium-launcher:
     kind: sh
-    needs: [agent-browser-app, agent-browser-playwright]
-    up: mkdir -p ~/.local/bin && ln -sfn ~/.local/lib/agent-browser/agent-browser ~/.local/bin/agent-browser
-    check: test "$(readlink ~/.local/bin/agent-browser)" = "$HOME/.local/lib/agent-browser/agent-browser"
-    down: '[ -L ~/.local/bin/agent-browser ] && rm ~/.local/bin/agent-browser || true'
-
-  agent-browser-launcher:
-    name: Agent browser (app to watch or use it)
-    kind: file
-    needs: [agent-browser]
-    src: artifacts/agent-browser/agent-browser.desktop
-    dest: ~/.local/share/applications/agent-browser.desktop
-
-  # agent-browser://GROUP links open the viewer on that window. The app
-  # declares the link type, but GNOME only uses it once it's the default.
-  agent-browser-links:
-    name: agent-browser:// links
-    kind: sh
-    needs: [agent-browser-launcher]
-    up: xdg-mime default agent-browser.desktop x-scheme-handler/agent-browser
-    check: grep -qx 'x-scheme-handler/agent-browser=agent-browser.desktop' ~/.config/mimeapps.list
-    down: sed -i '/^x-scheme-handler\/agent-browser=/d' ~/.config/mimeapps.list
+    platforms: [linux]
+    needs: [chromium-command]
+    up: |
+      mkdir -p ~/.local/share/applications
+      sed -E "s|^Exec=(/usr/bin/)?chromium-browser |Exec=$HOME/.local/bin/chromium-browser |" /usr/share/applications/chromium-browser.desktop > ~/.local/share/applications/chromium-browser.desktop
+    check: grep -q "^Exec=$HOME/.local/bin/chromium-browser " ~/.local/share/applications/chromium-browser.desktop
+    down: rm -f ~/.local/share/applications/chromium-browser.desktop
 
   tailscale-package:
     name: Tailscale package
@@ -365,7 +335,15 @@ layers:
       leaves: /opt/simplkode /usr/bin/simplkode-desktop
       alternatives: simplkode-desktop
 
+  # Keep the original layer ID so Fitout retains ownership of the installed
+  # packages. Simplweb uses Xvnc for its private Chromium display.
+  agent-browser-deps:
+    name: TigerVNC for Simplweb
+    url: https://tigervnc.org/
+    linux: { kind: package, names: tigervnc-server-minimal tigervnc }
+
   simplweb:
+    needs: [chromium, agent-browser-deps]
     name: Simplweb
     url: https://simplweb.mplb.dev/
     linux:
@@ -621,9 +599,9 @@ layers:
   dock-pins:
     kind: gsettings
     schema: org.gnome.shell
-    needs: [forum, simplkode, simplvoice, ghostty, 1password, agent-browser-launcher]
+    needs: [forum, simplkode, simplvoice, ghostty, 1password, chromium-launcher]
     keep: app-picker-layout       # GNOME reorders the app grid when pins change
-    set: favorite-apps ['org.mozilla.firefox.desktop', 'simplkode-desktop.desktop', 'forum-desktop.desktop', 'simplvoice.desktop', 'org.gnome.Nautilus.desktop', 'com.mitchellh.ghostty.desktop', 'com.onepassword.OnePassword.desktop', 'agent-browser.desktop']
+    set: favorite-apps ['org.mozilla.firefox.desktop', 'simplkode-desktop.desktop', 'forum-desktop.desktop', 'simplvoice.desktop', 'org.gnome.Nautilus.desktop', 'com.mitchellh.ghostty.desktop', 'com.onepassword.OnePassword.desktop', 'chromium-browser.desktop']
 
   # Firefox: AI and VPN off, sidebar tabs, dark, a bare new tab (no shortcuts,
   # widgets, weather or stories), its password manager off (1Password does
