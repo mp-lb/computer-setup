@@ -20,6 +20,7 @@
       }
     },
     "Preferences": {
+      "dom.webgpu.enabled": { "Value": true, "Status": "default" },
       "sidebar.revamp": { "Value": true, "Status": "default" },
       "sidebar.verticalTabs": { "Value": true, "Status": "default" },
       "sidebar.main.tools": { "Value": "opentabs,history,bookmarks", "Status": "default" },

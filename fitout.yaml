@@ -603,6 +603,7 @@ layers:
     keep: app-picker-layout       # GNOME reorders the app grid when pins change
     set: favorite-apps ['org.mozilla.firefox.desktop', 'simplkode-desktop.desktop', 'forum-desktop.desktop', 'simplvoice.desktop', 'org.gnome.Nautilus.desktop', 'com.mitchellh.ghostty.desktop', 'com.onepassword.OnePassword.desktop', 'chromium-browser.desktop']
 
+  # Enable WebGPU so Firefox can use Vulkan on Linux.
   # Firefox: AI and VPN off, sidebar tabs, dark, a bare new tab (no shortcuts,
   # widgets, weather or stories), its password manager off (1Password does
   # that), the 1Password extension on the toolbar. Prefs are set as defaults, so removing the file puts
