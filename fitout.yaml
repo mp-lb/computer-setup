@@ -829,15 +829,15 @@ layers:
     src: artifacts/environment.d/work-bin.conf
     dest: ~/.config/environment.d/work-bin.conf
     needs: [work-bin]
-  forum-cli: { kind: npm, package: "@mp-lb/forum-cli" }
-  zapper: { kind: npm, package: "@mp-lb/zapper" }
-  arcnet: { kind: npm, package: "@mp-lb/arcnet" }
+  forum-cli: { kind: npm, package: "@mplb/forum-cli" }
+  zapper: { kind: npm, package: "@mplb/zapper" }
+  arcnet: { kind: npm, package: "@mplb/arcnet" }
   # Writes a repo's local development secrets from Forum (zap task get-local-secrets).
-  local-secrets: { kind: npm, package: "@mp-lb/local-secrets" }
+  local-secrets: { kind: npm, package: "@mplb/local-secrets" }
   # simplkode's CLI, as `simplkode` and `sk`: runs a headless computer (`sk up`).
   simplkode-cli: { kind: npm, package: simplkode }
   # Compiles a repo's context/index.md into AGENTS.md (zap task context-build).
-  mdcompile: { kind: npm, package: "@mp-lb/mdcompile" }
+  mdcompile: { kind: npm, package: "@mplb/mdcompile" }
   pm2: { kind: npm, package: pm2 }
   clerk: { kind: npm, package: clerk }
   vercel: { kind: npm, package: vercel }
